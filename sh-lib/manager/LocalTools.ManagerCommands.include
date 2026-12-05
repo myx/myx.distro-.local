@@ -32,7 +32,7 @@ LocalToolsManagerPlaceCommands(){ ## workspace root
 				}
 				return done text
 			}
-			/^#/ || NF < 3 { next }
+			/^#/ || NF < 3 { next ; }
 			{
 				command = $3
 				for ( field = 4 ; field <= NF ; field++ ) {
@@ -51,8 +51,8 @@ LocalToolsManagerPlaceCommands(){ ## workspace root
 LocalToolsManagerCommandRun(){ ## operation, what the command belongs to (for the message), workspace root, command name
 	local commandRow commandStatus=0
 	commandRow="$( LocalToolsManagerPlaceCommands "$3" | commandWanted="$4" LC_ALL=C awk -F'\t' '
-		BEGIN { wanted = ENVIRON["commandWanted"] ; gsub( /[[:space:]]+/, "_", wanted ) }
-		{ name = $2 ; gsub( /[[:space:]]+/, "_", name ) ; if ( name == wanted ) { print ; exit } }
+		BEGIN { wanted = ENVIRON["commandWanted"] ; gsub( /[[:space:]]+/, "_", wanted ) ; }
+		{ name = $2 ; gsub( /[[:space:]]+/, "_", name ) ; if ( name == wanted ) { print ; exit ; } ; }
 	' )"
 	if [ -z "$commandRow" ] ; then
 		echo "⛔ ERROR: $MDSC_CMD $1: '$4' is none of the commands of '$2' -- nothing is run. Its commands are those ${1%-run}-list prints" >&2

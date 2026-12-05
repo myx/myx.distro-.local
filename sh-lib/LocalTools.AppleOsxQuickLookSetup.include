@@ -19,7 +19,7 @@ fi
 # return 0 (exit early) only when .inf is associated with public.plain-text
 if	/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump 2>/dev/null \
 	| awk '
-  BEGIN { maprec=""; rec="" }
+  BEGIN { maprec=""; rec="" ; }
   # accumulate one record (records separated by a blank line)
   NF==0 {
     if (rec ~ /(^|[[:space:]])\.inf([[:space:]]|$)/ && rec ~ /public\.plain-text/) {
@@ -28,7 +28,7 @@ if	/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.f
     }
     rec = ""; next
   }
-  { rec = rec $0 "\n" }
+  { rec = rec $0 "\n" ; }
   END {
     if (rec ~ /(^|[[:space:]])\.inf([[:space:]]|$)/ && rec ~ /public\.plain-text/) {
       print ".inf -> public.plain-text found"
@@ -192,10 +192,10 @@ return 0
 : "${MMDAPP:?MMDAPP must be set}"
 APP="$MMDAPP/.local/.macosx/Applications/PlainTextUTI.app"
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-"$LSREG" -dump 2>/dev/null | awk -v path="$APP" 'BEGIN{RS=""; IGNORECASE=1} $0 ~ path { print $0; exit 0 } END{print "NO_RECORD_FOR_APP"; exit 1}' | sed -n '1,400p'
+"$LSREG" -dump 2>/dev/null | awk -v path="$APP" 'BEGIN{RS=""; IGNORECASE=1 ; } $0 ~ path { print $0; exit 0 ; } END{print "NO_RECORD_FOR_APP"; exit 1 ; }' | sed -n '1,400p'
 
 # check2:
 : "${MMDAPP:?MMDAPP must be set}"
 APP="$MMDAPP/.local/.macosx/Applications/PlainTextUTI.app"
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-"$LSREG" -dump 2>/dev/null | awk 'BEGIN{RS=""; IGNORECASE=1} /claim id:|bindings:|CFBundleTypeExtensions|extensions:|bindings:/ { print "----\n" $0 "\n----"; exit 0 } END{print "NO_CLAIMS_DISPLAYED"; exit 1}' | sed -n '1,400p'
+"$LSREG" -dump 2>/dev/null | awk 'BEGIN{RS=""; IGNORECASE=1 ; } /claim id:|bindings:|CFBundleTypeExtensions|extensions:|bindings:/ { print "----\n" $0 "\n----"; exit 0 ; } END{print "NO_CLAIMS_DISPLAYED"; exit 1 ; }' | sed -n '1,400p'

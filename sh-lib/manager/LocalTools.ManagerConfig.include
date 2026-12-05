@@ -64,8 +64,8 @@ LocalToolsManagerConfigDigest(){ ## --
 	done
 
 	## What is declared, in declaration order: its labels, then the subjects its settings name.
-	digestLabelled=" $( printf '%s' "$digestLabels" | LC_ALL=C awk -F'|' '$1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 }' ) "
-	digestSubjects=" $( printf '%s' "$digestRows" | LC_ALL=C awk -F'|' 'NF >= 4 && $1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 }' ) "
+	digestLabelled=" $( printf '%s' "$digestLabels" | LC_ALL=C awk -F'|' '$1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
+	digestSubjects=" $( printf '%s' "$digestRows" | LC_ALL=C awk -F'|' 'NF >= 4 && $1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
 	digestAsked="$*"
 	[ -n "$digestAsked" ] || digestAsked="$digestSubjects"
 
@@ -90,7 +90,7 @@ LocalToolsManagerConfigDigest(){ ## --
 					*" user "*) digestSaveFile="$MMDAPP/.local/home/$( id -un )/MDLT.settings.env" ; digestScope="user" ;;
 					*" team "*) digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="team" ;;
 				esac
-				digestSaved="$( LC_ALL=C awk -v key="${digestFields[2]}=" 'index( $0, key ) == 1 { print "yes" ; exit }' "$digestSaveFile" 2> /dev/null )" || digestSaved=""
+				digestSaved="$( LC_ALL=C awk -v key="${digestFields[2]}=" 'index( $0, key ) == 1 { print "yes" ; exit ; }' "$digestSaveFile" 2> /dev/null )" || digestSaved=""
 				[ -z "$digestSaved" ] || digestWhere="$digestScope"
 				digestLines="$digestLines$( LocalToolsManagerConfigLine "$digestSubject" "${digestFields[1]}" "${digestFields[2]}" set "$digestValue" "$digestWhere" "${digestFields[6]}" "${digestFields[3]}" "$digestScope" "$digestSaveFile" )"$'\n'
 				digestCount=$(( digestCount + 1 ))

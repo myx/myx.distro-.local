@@ -118,7 +118,7 @@ case "$1" in
 		fi
 		if [ $# -eq 1 ] ; then
 			local helpName="$1" helpFile helpFolder
-			helpFile="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerManual.include" --manager-command-list | LC_ALL=C awk -F'\t' -v name="$helpName" '$1 == name { print $2 ; exit }' )"
+			helpFile="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerManual.include" --manager-command-list | LC_ALL=C awk -F'\t' -v name="$helpName" '$1 == name { print $2 ; exit ; }' )"
 			if [ -z "$helpFile" ] ; then
 				echo "⛔ ERROR: $MDSC_CMD --manager-help-read: no tooling command of that name: $helpName" >&2
 				set +e ; return 1
@@ -128,10 +128,10 @@ case "$1" in
 			helpFolder="${helpFolder%/*}/sh-lib/help/Help.${helpName%.fn.sh}"
 			if [ -f "$helpFolder.include" ] ; then
 				LC_ALL=C awk -v help="$helpFolder.help.md" '
-					BEGIN { while ((getline line < help) > 0) held[line] = 1 }
+					BEGIN { while ((getline line < help) > 0) held[line] = 1 ; }
 					/^[ \t]*echo "📘 syntax: / {
 						msg = $0 ; sub(/^[ \t]*echo "/, "", msg) ; sub(/"[^"]*$/, "", msg)
-						if (!(msg in held) && !(msg in seen)) { seen[msg] = 1 ; print msg }
+						if (!(msg in held) && !(msg in seen)) { seen[msg] = 1 ; print msg ; }
 					}' "$helpFolder.include" || { set +e ; return 1 ; }
 			fi
 			[ ! -f "$helpFolder.help.md" ] || cat "$helpFolder.help.md" || { set +e ; return 1 ; }

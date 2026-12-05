@@ -202,7 +202,7 @@ CONFIG_CONTENT=$(
 # ─── DETECT & INSTALL NEEDED SYSTEMS ─────────────────────────────────────────
 INSTALL_SYSTEMS=
 for sys in $(printf '%s\n' "$CONFIG_CONTENT" \
-             | awk '$1!~/^#/ && NF {print $1}' \
+             | awk '$1!~/^#/ && NF {print $1 ; }' \
              | sort -u); do
   # if --force OR the target sub‐directory doesn't exist in source namespace or .local
   if [ "$BOOT_UPDATE" -eq 1 ] || { [ ! -d "$sys/myx/myx.distro-$sys/sh-lib" ] && [ ! -d ".local/myx/myx.distro-$sys/sh-lib" ]; }; then
@@ -219,14 +219,14 @@ fi
 {
 	ROOT_LIST=$(
 		printf '%s\n' "$CONFIG_CONTENT" \
-		| awk '/^source[[:space:]]+root[[:space:]]/ { print $3 }' \
+		| awk '/^source[[:space:]]+root[[:space:]]/ { print $3 ; }' \
 		| tr '\n' ' '
 	)
 
 	# split third field on first two “:”, keeping “url” intact
 	REPO_LIST=$(
 		printf '%s\n' "$CONFIG_CONTENT" \
-		| awk '/^source[[:space:]]+pull[[:space:]]/ { print $3 }' \
+		| awk '/^source[[:space:]]+pull[[:space:]]/ { print $3 ; }' \
 		| sed -E 's#([^:]+):([^:]+):(.*)#\1\t\3\t\2#' \
 		| awk '!x[$0]++'
 	) 

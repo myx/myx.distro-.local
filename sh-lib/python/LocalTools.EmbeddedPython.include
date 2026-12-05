@@ -27,9 +27,9 @@ LocalToolsEmbeddedPythonRefuse(){ ## text -- why, on standard error; rc 1
 
 LocalToolsEmbeddedPythonSha256(){ ## file -- its sha256, on standard output
 	if command -v sha256sum > /dev/null 2>&1 ; then
-		sha256sum "$1" | awk '{ print $1 }'
+		sha256sum "$1" | awk '{ print $1 ; }'
 	elif command -v shasum > /dev/null 2>&1 ; then
-		shasum -a 256 "$1" | awk '{ print $1 }'
+		shasum -a 256 "$1" | awk '{ print $1 ; }'
 	else
 		return 1
 	fi
@@ -37,7 +37,7 @@ LocalToolsEmbeddedPythonSha256(){ ## file -- its sha256, on standard output
 
 LocalToolsEmbeddedPythonVerify(){ ## archive, its .sha256 file -- rc 0 where the archive is the one the checksum file names
 	local wanted found
-	wanted="$( awk 'NR == 1 { print tolower($1) }' "$2" 2> /dev/null )"
+	wanted="$( awk 'NR == 1 { print tolower($1) ; }' "$2" 2> /dev/null )"
 	case "$wanted" in
 		''|*[!0-9a-f]*) LocalToolsEmbeddedPythonRefuse "no checksum to check $1 against: the first word of $2 is not a sha256" ; return 1 ;;
 	esac
@@ -135,7 +135,7 @@ LocalToolsEmbeddedPython(){ ## the arguments after the option
 	uvSum="$uvArchive.sha256"
 
 	## what stands already
-	if [ -x "$uvBin" ] && [ "$( "$uvBin" --version 2> /dev/null | awk 'NR == 1 { print $2 }' )" = "$uvVersion" ] ; then
+	if [ -x "$uvBin" ] && [ "$( "$uvBin" --version 2> /dev/null | awk 'NR == 1 { print $2 ; }' )" = "$uvVersion" ] ; then
 		uvReady="true"
 		pythonExe="$( LocalToolsEmbeddedPythonUv python find "$pythonMinor" 2> /dev/null )"
 		[ -x "$pythonExe" ] || pythonExe=""

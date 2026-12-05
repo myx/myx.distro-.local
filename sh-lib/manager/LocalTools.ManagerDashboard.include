@@ -158,7 +158,7 @@ LocalToolsManagerDashboardMachine(){
 			machineTotal="$( sysctl -n hw.memsize 2> /dev/null )" || machineTotal=""
 			machineFree="$( LC_ALL=C vm_stat 2> /dev/null | LC_ALL=C awk '
 				/page size of [0-9]+ bytes/ { pageBytes = $0 ; sub(/.*page size of /, "", pageBytes) ; sub(/ bytes.*/, "", pageBytes) ; }
-				/^Pages (free|inactive|speculative):/ { pageCount = $NF ; sub(/\.$/, "", pageCount) ; if (pageCount ~ /^[0-9]+$/) { pagesFree += pageCount ; pagesSeen++ ; } }
+				/^Pages (free|inactive|speculative):/ { pageCount = $NF ; sub(/\.$/, "", pageCount) ; if (pageCount ~ /^[0-9]+$/) { pagesFree += pageCount ; pagesSeen++ ; } ; }
 				END { if (pageBytes > 0 && pagesSeen > 0) printf "%.0f\n", pagesFree * pageBytes ; }
 			' )" || machineFree=""
 			machineBoot="$( sysctl -n kern.boottime 2> /dev/null )" || machineBoot=""
@@ -260,14 +260,12 @@ $localManagerDashboardDiskVolumes}"
 		{
 			## The name of a file system and of a mount may hold blanks: the row is found by its share, `<n>%`, after three numbers.
 			for (shareAt = 5 ; shareAt <= NF ; shareAt++) {
-				if ($shareAt ~ /^[0-9]+%$/ && $(shareAt - 1) ~ /^[0-9]+$/ && $(shareAt - 2) ~ /^[0-9]+$/ && $(shareAt - 3) ~ /^[0-9]+$/) break ;
-			}
+				if ($shareAt ~ /^[0-9]+%$/ && $(shareAt - 1) ~ /^[0-9]+$/ && $(shareAt - 2) ~ /^[0-9]+$/ && $(shareAt - 3) ~ /^[0-9]+$/) break ; }
 			if (shareAt > NF || shareAt == NF) next ;
 			mountText = $(shareAt + 1) ;
 			for (mountAt = shareAt + 2 ; mountAt <= NF ; mountAt++) mountText = mountText " " $mountAt ;
 			shareText = $shareAt ; sub(/%$/, "", shareText) ;
-			printf "%d%s%s%s%s%s%s%s%s%s%s\n", NR - 1, diskTab, $(shareAt - 3), diskTab, $(shareAt - 2), diskTab, $(shareAt - 1), diskTab, shareText, diskTab, mountText ;
-		}
+			printf "%d%s%s%s%s%s%s%s%s%s%s\n", NR - 1, diskTab, $(shareAt - 3), diskTab, $(shareAt - 2), diskTab, $(shareAt - 1), diskTab, shareText, diskTab, mountText ; }
 	' )"
 	return 0
 }
@@ -293,8 +291,8 @@ case "$1" in
 			set +e ; return 1
 		fi
 		## The two kinds of line of the list, each in the order of the list.
-		readPanels="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroup" '$1 == "panel" && $2 == wantGroup && NF >= 7 { print }' "$readList" )"
-		readGroups="$( LC_ALL=C awk -F'\t' '$1 == "group" && NF >= 5 { print }' "$readList" )"
+		readPanels="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroup" '$1 == "panel" && $2 == wantGroup && NF >= 7 { print ; }' "$readList" )"
+		readGroups="$( LC_ALL=C awk -F'\t' '$1 == "group" && NF >= 5 { print ; }' "$readList" )"
 		if [ "$readGroup" != "root" ] ; then
 			readFound="false"
 			while IFS="$readTab" read -r readKind readGroupOf readLabel readWhen readInclude ; do
@@ -361,7 +359,7 @@ case "$1" in
 					[ "$readInclude" = "-" ] || . "$MDLT_ORIGIN/myx/$readInclude"
 					type "$readWhen" > /dev/null 2>&1 && "$readWhen" || continue
 				fi
-				readCount="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroupOf" '$1 == "panel" && $2 == wantGroup && NF >= 7 { found++ } END { print found + 0 }' "$readList" )"
+				readCount="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroupOf" '$1 == "panel" && $2 == wantGroup && NF >= 7 { found++ ; } END { print found + 0 ; }' "$readList" )"
 				printf 'group\t%s\t%s\t%s\n' "$readGroupOf" "$readLabel" "$readCount"
 			done <<< "$readGroups"
 		fi

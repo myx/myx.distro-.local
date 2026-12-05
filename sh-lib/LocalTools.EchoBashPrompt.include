@@ -19,7 +19,7 @@ DistroLocalEchoBashPrompt() {
 
 	#| sed -n -e '1,/: ::prompt-check::.*$/d' -e '/: ::prompt-check::/,$d' -e 'p'
 	#| sed -n '/: ::prompt-check::.*$/{ s/^\(.*\): ::prompt-check::.*$/\1/;p;q; }'
-	#| awk '/: ::prompt-check::/{ sub(/: ::prompt-check::.*/,""); print; exit }'
+	#| awk '/: ::prompt-check::/{ sub(/: ::prompt-check::.*/,""); print; exit ; }'
 
 	)"
 
