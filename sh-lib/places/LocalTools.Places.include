@@ -47,14 +47,15 @@ LocalToolsPlacesLegacyFile(){
 ## account and a group member as itself); the caller's own home otherwise. MDCI_HOME names
 ## that home first on a rig, else its passwd entry.
 LocalToolsPlacesHome(){ ## -- prints the home
-	local placesHome="${HOME:-}" placesOwner="" placesOwnerHome=""
-	if stat -c '%U' "${MMDAPP:-.}" > /dev/null 2>&1 ; then
-		placesOwner="$( stat -c '%U' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner=""
-	elif stat -f '%Su' "${MMDAPP:-.}" > /dev/null 2>&1 ; then
-		placesOwner="$( stat -f '%Su' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner=""
+	local placesHome="${HOME:-}" placesOwner="" placesOwnerHome="${MDCI_HOME:-}"
+	## The owner is asked only where MDCI_HOME or getent can name its home, and its stat form goes by $OSTYPE.
+	if [ -n "$placesOwnerHome" ] || command -v getent > /dev/null 2>&1 ; then
+		case "$OSTYPE" in
+			linux*) placesOwner="$( stat -c '%U' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner="" ;;
+			*) placesOwner="$( stat -f '%Su' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner="" ;;
+		esac
 	fi
 	if [ -n "$placesOwner" ] ; then
-		placesOwnerHome="${MDCI_HOME:-}"
 		[ -n "$placesOwnerHome" ] || placesOwnerHome="$( getent passwd "$placesOwner" 2> /dev/null | LC_ALL=C cut -d: -f6 )"
 		if [ -n "$placesOwnerHome" ] ; then
 			placesOwnerHome="${placesOwnerHome%/}"
@@ -68,20 +69,14 @@ LocalToolsPlacesHome(){ ## -- prints the home
 ## .claude/skills, or .agents/skills on a machine that holds only that one, so nobody has to
 ## know which. An entry there is a link the member install made, or a real folder: a skill that
 ## lives on this machine only. By builtins only.
-LocalToolsPlacesHomeSkills(){ ## -- sets localPlacesHomeSkills
-	local placesHome=""
-	localPlacesHomeSkills=""
-	placesHome="$( LocalToolsPlacesHome )" || placesHome=""
-	[ -n "$placesHome" ] || return 1
-	localPlacesHomeSkills="$placesHome/.claude/skills"
-	[ -d "$localPlacesHomeSkills" ] || [ ! -d "$placesHome/.agents/skills" ] || localPlacesHomeSkills="$placesHome/.agents/skills"
+LocalToolsPlacesHomeSkills(){ ## variable -- fills it with the home skills path; rc 1 when no home
+	local skillsHome="" skills=""
+	skillsHome="$( LocalToolsPlacesHome )" || skillsHome=""
+	[ -n "$skillsHome" ] || return 1
+	skills="$skillsHome/.claude/skills"
+	[ -d "$skills" ] || [ ! -d "$skillsHome/.agents/skills" ] || skills="$skillsHome/.agents/skills"
+	printf -v "$1" '%s' "$skills"
 }
-
-## THE BUILT-IN PLACES: their names, spelled here and nowhere else.
-##   the machine's skillset in HOME (LocalToolsPlacesHomeSkills)
-localPlacesSkillsetShared=".skillset-shared"
-##   the workspace's own member set, .local/agents/members: what MDAT_SKILLSET_ROOT names there
-localPlacesSkillsetLocal=".skillset-.local"
 
 ## Whether a name is the tooling's own to give: one that starts with a dot. THE ONE PLACE this
 ## is decided. A custom place, a registry row's or a directive's, never has such a name; a dot
@@ -94,10 +89,12 @@ LocalToolsPlacesNameReserved(){ ## name
 ## The built-in places, as LocalToolsPlacesSourceRows prints a row: both directories,
 ## read-write, declared by nobody. The member set is the one this run reads its members from.
 LocalToolsPlacesBuiltinRows(){ ## workspace
-	local builtinWs="${1%/}" builtinMembers="${MDAT_SKILLSET_ROOT:-}"
-	! LocalToolsPlacesHomeSkills || printf '%s\tdirectory\tread-write\t%s\t%s\tbuilt-in\tbuiltin\n' "$localPlacesSkillsetShared" "$localPlacesHomeSkills" "${builtinWs:--}"
+	local builtinWs="${1%/}" builtinMembers="${MDAT_SKILLSET_ROOT:-}" builtinSkills=""
+	if LocalToolsPlacesHomeSkills builtinSkills ; then
+		printf '%s\tdirectory\tread-write\t%s\t%s\tbuilt-in\tbuiltin\n' ".skillset-shared" "$builtinSkills" "${builtinWs:--}"
+	fi
 	[ -n "$builtinMembers" ] || builtinMembers="${builtinWs:+$builtinWs/.local/agents/members}"
-	[ -z "$builtinMembers" ] || printf '%s\tdirectory\tread-write\t%s\t%s\tbuilt-in\tbuiltin\n' "$localPlacesSkillsetLocal" "${builtinMembers%/}" "${builtinWs:--}"
+	[ -z "$builtinMembers" ] || printf '%s\tdirectory\tread-write\t%s\t%s\tbuilt-in\tbuiltin\n' ".skillset-.local" "${builtinMembers%/}" "${builtinWs:--}"
 }
 
 ## Registry rows on stdin, without every row whose name is the tooling's own to give: each is
@@ -334,11 +331,11 @@ LocalToolsPlacesMergedText(){ ## workspace, flags
 			}
 			nw = 0 ; nd = 0
 			for ( i = 1 ; i <= n ; i++ ) {
-				if ( K[i] == "workspace" ) { nw++ ; WI[nw] = i }
-				else { nd++ ; DI[nd] = i }
+				if ( K[i] == "workspace" ) { nw++ ; WI[nw] = i ; }
+				else { nd++ ; DI[nd] = i ; }
 			}
-			for ( a = 1 ; a <= nw ; a++ ) for ( b = a + 1 ; b <= nw ; b++ ) if ( N[WI[a]] > N[WI[b]] ) { t = WI[a] ; WI[a] = WI[b] ; WI[b] = t }
-			for ( a = 1 ; a <= nd ; a++ ) for ( b = a + 1 ; b <= nd ; b++ ) if ( N[DI[a]] > N[DI[b]] ) { t = DI[a] ; DI[a] = DI[b] ; DI[b] = t }
+			for ( a = 1 ; a <= nw ; a++ ) for ( b = a + 1 ; b <= nw ; b++ ) if ( N[WI[a]] > N[WI[b]] ) { t = WI[a] ; WI[a] = WI[b] ; WI[b] = t ; }
+			for ( a = 1 ; a <= nd ; a++ ) for ( b = a + 1 ; b <= nd ; b++ ) if ( N[DI[a]] > N[DI[b]] ) { t = DI[a] ; DI[a] = DI[b] ; DI[b] = t ; }
 			for ( a = 1 ; a <= nw + nd ; a++ ) {
 				i = ( a <= nw ) ? WI[a] : DI[a - nw]
 				name = N[i]
@@ -367,9 +364,9 @@ LocalToolsPlacesMergedText(){ ## workspace, flags
 }
 
 ## Every workspace root this machine knows, one per line, each once: the given one first,
-## then the merged list's workspace rows, then every root the pointers name.
-LocalToolsPlacesWorkspaceRoots(){ ## [workspace]
-	local rootsFirst="${1%/}" rootsShared
+## then the merged list's workspace rows, then every root the pointers name. `with-rig` keeps the rig's other workspaces, for a caller asking whether one is known.
+LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
+	local rootsFirst="${1%/}" rootsRig="${2:-}" rootsShared
 	rootsShared="$( LocalToolsPlacesSharedFile )"
 	{
 		[ -z "$rootsFirst" ] || printf '%s\n' "$rootsFirst"
@@ -377,7 +374,19 @@ LocalToolsPlacesWorkspaceRoots(){ ## [workspace]
 		[ ! -r "$rootsShared" ] || LC_ALL=C awk -F'\t' 'NF >= 2 && $2 ~ /^\// { print $2 ; }' "$rootsShared"
 	## A RUN'S SANDBOX OR A CHECK'S RIG IS NEVER A WORKSPACE: a tool or a check installed inside one may have registered it, and
 	## every reader of this list would then walk that folder as a workspace of the machine.
-	} | LC_ALL=C awk '{ sub( /\/+$/, "" ) ; } $0 != "" && index( $0, "/.local/agents/spawned/" ) == 0 && index( $0, "/.local/agents/scratch/" ) == 0 && !( $0 in seen ) { seen[$0] = 1 ; print ; }'
+	## With `with-rig`, a root in the given workspace's own rig (sh-test/<rig> under .local/agents/scratch/) is kept, never the given one.
+	} | MDAT_ROOTS_ASKING="$rootsFirst" LC_ALL=C awk -v rootsMode="$rootsRig" '
+		BEGIN {
+			askingRoot = ENVIRON["MDAT_ROOTS_ASKING"] ; scratchMark = "/.local/agents/scratch/" ; rigPrefix = "" ; scratchAt = index( askingRoot, scratchMark )
+			if ( rootsMode == "with-rig" && scratchAt > 0 ) {
+				split( substr( askingRoot, scratchAt + length( scratchMark ) ), rigPart, "/" )
+				if ( rigPart[1] != "" && rigPart[2] != "" ) { rigPrefix = substr( askingRoot, 1, scratchAt + length( scratchMark ) - 1 ) rigPart[1] "/" rigPart[2] "/" ; }
+			}
+		}
+		{ sub( /\/+$/, "" ) ; }
+		$0 == "" || ( $0 in seenRoot ) || index( $0, "/.local/agents/spawned/" ) > 0 { next ; }
+		index( $0, scratchMark ) > 0 && ( rigPrefix == "" || $0 == askingRoot || index( $0 "/", rigPrefix ) != 1 ) { next ; }
+		{ seenRoot[$0] = 1 ; print ; }'
 }
 
 ## A place's path on stdout, by name, or name@workspace as the merged list writes it (a bare
