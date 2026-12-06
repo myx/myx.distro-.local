@@ -120,7 +120,7 @@ LocalToolsEmbeddedPython(){ ## the arguments after the option
 	case "$uvVersion" in
 		''|*[!0-9.]*|.*|*.|*..*) LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ;;
 	esac
-	[ "$(( $( printf '%s' "$uvVersion" | tr -cd '.' | wc -c ) ))" = 2 ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
+	[ "$(( ${#uvVersion} - ${#uvVersion//./} ))" = 2 ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
 	[ -n "$MMDAPP" ] && [ -d "$MMDAPP/.local" ] || { LocalToolsEmbeddedPythonRefuse "no workspace: MMDAPP is not set, or has no .local" ; return 1 ; }
 
 	triple="$( LocalToolsEmbeddedPythonTriple )" || return 1

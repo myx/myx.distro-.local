@@ -201,12 +201,12 @@ CONFIG_CONTENT=$(
 
 # ─── DETECT & INSTALL NEEDED SYSTEMS ─────────────────────────────────────────
 INSTALL_SYSTEMS=
-for sys in $(printf '%s\n' "$CONFIG_CONTENT" \
+for systemName in $(printf '%s\n' "$CONFIG_CONTENT" \
              | awk '$1!~/^#/ && NF {print $1 ; }' \
              | sort -u); do
   # if --force OR the target sub‐directory doesn't exist in source namespace or .local
-  if [ "$BOOT_UPDATE" -eq 1 ] || { [ ! -d "$sys/myx/myx.distro-$sys/sh-lib" ] && [ ! -d ".local/myx/myx.distro-$sys/sh-lib" ]; }; then
-    INSTALL_SYSTEMS="$INSTALL_SYSTEMS --install-distro-$sys"
+  if [ "$BOOT_UPDATE" -eq 1 ] || { [ ! -d "$systemName/myx/myx.distro-$systemName/sh-lib" ] && [ ! -d ".local/myx/myx.distro-$systemName/sh-lib" ]; }; then
+    INSTALL_SYSTEMS="$INSTALL_SYSTEMS --install-distro-$systemName"
   fi
 done
 

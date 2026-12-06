@@ -31,7 +31,8 @@ cat <<'BG' | base64 -d >"$ASSET_DIR/background.png"
 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhPAAEGAJPHExijAAAAAElFTkSuQmCC
 BG
 
-local icon
+local icon finderInfo
+printf -v finderInfo '%064x' $((1<<12))
 for name in source output remote distro export; do
 	[[ -d "$WORKSPACE/$name" ]] || continue
 	case "$name" in 
@@ -47,7 +48,7 @@ for name in source output remote distro export; do
 	cp "$ICON_SRC" "$ASSET_DIR/$name.icns"
 	cp "$ASSET_DIR/$name.icns" "$WORKSPACE/$name/Icon"$'\r'
 	# compute a 32-byte big-endian blob with only the C bit set
-	xattr -wx com.apple.FinderInfo "$(printf '%064x' $((1<<12)))" "$WORKSPACE/$name"
+	xattr -wx com.apple.FinderInfo "$finderInfo" "$WORKSPACE/$name"
 	xattr -w com.apple.metadata:kMDItemFinderComment "Open $name folder" "$WORKSPACE/$name"
 	# SetFile -a C "$WORKSPACE/$name"                             # mark custom icon
 done

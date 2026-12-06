@@ -163,7 +163,7 @@ LocalToolsManagerScopeKeyNames(){ ## file
 ## other value as it is. One field: its whitespace reads `_`, as in a registry.
 LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a credential
 	local secretKind secretCheck secretShow secretUrl secretInclude
-	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C sed -n 1p | LC_ALL=C tr '\t' ' ' )"
+	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
 	[ -n "${secretCheck:-}" ] || return 1
 	LocalToolsManagerScopeHookReady "$secretCheck" "$secretInclude" || return 1
 	"$secretCheck" "$1"
@@ -171,7 +171,7 @@ LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a
 
 LocalToolsManagerScopeShown(){ ## key, value
 	local shownText secretKind secretCheck secretShow secretUrl secretInclude
-	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C sed -n 1p | LC_ALL=C tr '\t' ' ' )"
+	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
 	shownText="$2"
 	if [ -n "${secretCheck:-}" ] && LocalToolsManagerScopeHookReady "$secretCheck" "$secretInclude" && LocalToolsManagerScopeHookReady "$secretShow" "$secretInclude" && LocalToolsManagerScopeHookReady "$secretUrl" "$secretInclude" ; then
 		if "$secretCheck" "$1" ; then
@@ -414,7 +414,7 @@ case "$1" in
 		local resetUndeclared=""
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was reset" >&2 ; set +e ; return 1 ; }
 		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
-		resetUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C tr '\n' ',' | LC_ALL=C sed 's/,$//' )"
+		resetUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
 		if [ -n "$resetUndeclared" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: $2 holds ${resetUndeclared} and no declaration gives them a default -- nothing was reset. A declaration is a settings-rows.list row of an installed package, or a settings line of the agents console's digest" >&2
 			set +e ; return 1

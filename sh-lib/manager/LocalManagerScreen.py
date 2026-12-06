@@ -24,7 +24,10 @@
 ##
 
 import datetime
+import glob
+import hashlib
 import locale
+import marshal
 import os
 import re
 import select
@@ -36,7 +39,6 @@ import tempfile
 import textwrap
 import time
 import codecs
-import glob
 import unicodedata
 
 try:
@@ -125,13 +127,38 @@ def screenParts(here):
     return parts
 
 
+## The compiled part of a file, kept in a scratch cache under the system temp folder: the source is parsed once, and a later
+## start parses a part again only where its source changed. The cache is keyed by the file's own path, its mtime and size and
+## the running Python, so a stale or foreign cache is never read, and the source tree is never written (no __pycache__).
+def screenCompile(path):
+    stat = os.stat(path)
+    cacheDir = os.path.join(tempfile.gettempdir(), "myx-distro-screen-bytecode")
+    cacheFile = os.path.join(cacheDir, hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest() + ".pyc")
+    version = sys.version_info[:2]
+    try:
+        with open(cacheFile, "rb") as handle:
+            kept = marshal.load(handle)
+            if kept[0] == stat.st_mtime_ns and kept[1] == stat.st_size and kept[2] == version:
+                return kept[3]
+    except (OSError, EOFError, ValueError, TypeError):
+        pass
+    with open(path, encoding="utf-8") as handle:
+        code = compile(handle.read(), path, "exec")
+    try:
+        os.makedirs(cacheDir, exist_ok=True)
+        with open(cacheFile, "wb") as handle:
+            marshal.dump((stat.st_mtime_ns, stat.st_size, version, code), handle)
+    except OSError:
+        pass
+    return code
+
+
 def loadPart(folder, part):
     path = os.path.normpath(os.path.join(folder, part))
     if not os.path.isfile(path):
         sys.stderr.write("%s the screen needs %s, and it is not there: nothing was started\n" % (PREFIX, part))
         sys.exit(1)
-    with open(path, encoding="utf-8") as handle:
-        exec(compile(handle.read(), path, "exec"), globals())
+    exec(screenCompile(path), globals())
 
 
 def loadParts():

@@ -185,7 +185,7 @@ fi
 			set +e ; return 1
 		fi
 		shift
-		cat "$fromFile" | CatMarkdown
+		CatMarkdown < "$fromFile"
 		return 0
 	fi
 
@@ -201,7 +201,7 @@ fi
 
 	if [ "${USE_COLOR-}" ]; then
 		# ANSI codes
-		esc=$(printf '\033')
+		printf -v esc '\033'
 		reset="${esc}[0m"
 		bold_on="${esc}[1m"   bold_off="${esc}[22m"
 		ital_on="${esc}[3m"   ital_off="${esc}[23m"
