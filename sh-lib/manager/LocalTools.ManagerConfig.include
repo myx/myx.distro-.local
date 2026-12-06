@@ -41,7 +41,7 @@ LocalToolsManagerConfigLine(){ ## subject, group, key, state, value, where it ca
 LocalToolsManagerConfigDigest(){ ## --
 	local digestFull="" digestPackage digestFile digestLine digestFields digestRows="" digestLabels=""
 	local digestSubjects digestLabelled digestAsked digestSubject digestLines digestCount digestDeclared
-	local digestValue digestWhere digestScope digestSaveFile digestSaved
+	local digestValue digestWhere digestScope digestSaveFile digestSaved digestUser digestSavedSystem digestSavedUser digestSavedContent
 	if [ "${1:-}" = "--full" ] ; then
 		digestFull="full" ; shift
 	else
@@ -68,6 +68,9 @@ LocalToolsManagerConfigDigest(){ ## --
 	digestSubjects=" $( printf '%s' "$digestRows" | LC_ALL=C awk -F'|' 'NF >= 4 && $1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
 	digestAsked="$*"
 	[ -n "$digestAsked" ] || digestAsked="$digestSubjects"
+	digestUser="$( id -un )"
+	digestSavedSystem="$( < "$MMDAPP/.local/MDLT.settings.env" 2> /dev/null )" || digestSavedSystem=""
+	digestSavedUser="$( < "$MMDAPP/.local/home/$digestUser/MDLT.settings.env" 2> /dev/null )" || digestSavedUser=""
 
 	for digestSubject in $digestAsked ; do
 		digestCount=0
@@ -85,12 +88,12 @@ LocalToolsManagerConfigDigest(){ ## --
 				digestValue="$( set -- --.local-config-option-select-default "${digestFields[2]}" "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || digestValue=""
 				[ -n "$digestValue" ] || digestValue="${digestFields[5]}"
 				## where that value came from, and the file its places save it in
-				digestWhere="default" ; digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="system"
+				digestWhere="default" ; digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="system" ; digestSavedContent="$digestSavedSystem"
 				case " ${digestFields[4]} " in
-					*" user "*) digestSaveFile="$MMDAPP/.local/home/$( id -un )/MDLT.settings.env" ; digestScope="user" ;;
-					*" team "*) digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="team" ;;
+					*" user "*) digestSaveFile="$MMDAPP/.local/home/$digestUser/MDLT.settings.env" ; digestScope="user" ; digestSavedContent="$digestSavedUser" ;;
+					*" team "*) digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="team" ; digestSavedContent="$digestSavedSystem" ;;
 				esac
-				digestSaved="$( LC_ALL=C awk -v key="${digestFields[2]}=" 'index( $0, key ) == 1 { print "yes" ; exit ; }' "$digestSaveFile" 2> /dev/null )" || digestSaved=""
+				case "$digestSavedContent" in "${digestFields[2]}="*|*$'\n'"${digestFields[2]}="*) digestSaved="yes" ;; *) digestSaved="" ;; esac
 				[ -z "$digestSaved" ] || digestWhere="$digestScope"
 				digestLines="$digestLines$( LocalToolsManagerConfigLine "$digestSubject" "${digestFields[1]}" "${digestFields[2]}" set "$digestValue" "$digestWhere" "${digestFields[6]}" "${digestFields[3]}" "$digestScope" "$digestSaveFile" )"$'\n'
 				digestCount=$(( digestCount + 1 ))
