@@ -53,7 +53,7 @@ cat <<- 'DISTROCONSOLE'
 	export MMDAPP
 
 
-	if [ "$1" == "--non-interactive" ] ; then
+	if [ "$1" = "--non-interactive" ] ; then
 		shift
 		{
 			echo 'set -e'

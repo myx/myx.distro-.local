@@ -558,5 +558,5 @@ LocalToolsPlacesLegacyImport(){ ## workspace
 		printf '%s\n' "$importRows" | LocalToolsPlacesLocalUpdate "$importWs" "owner:" || return 1
 	fi
 	printf '# imported into %s on %s\n' "$importWs" "$( date -u +%Y-%m-%dT%H:%M:%SZ )" > "$importLegacy.imported" || return 1
-	echo "# places: the earlier workspace list $importLegacy is imported: $( printf '%s' "$importRows" | LC_ALL=C grep -c . ) row(s), and is not read any more" >&2
+	echo "# places: the earlier workspace list $importLegacy is imported: $( printf '%s' "$importRows" | LC_ALL=C awk 'END { print NR + 0 }' ) row(s), and is not read any more" >&2
 }

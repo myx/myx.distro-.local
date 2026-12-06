@@ -172,7 +172,7 @@ if [ "$BOOT_UPDATE" -eq 1 ] || [ ! -d "$LOCAL_BASE" ] || [ ! -f "$DISTRO_DIR/sh-
 			UNZIP_CMD "$WORKTMP/boot.zip" "$WORKTMP"
 
 			# find the extracted folder (GitHub names it myx.distro-.local-main)
-			SRC_DIR=$(find "$WORKTMP" -maxdepth 1 -type d -name 'myx.distro-.local-*' | head -1)
+			SRC_DIR=$(find "$WORKTMP" -maxdepth 1 -type d -name 'myx.distro-.local-*' | sed -n 1p)
 			[ -n "$SRC_DIR" ] || { echo "⛔) ERROR: workspace-install: failed to locate extracted archive" >&2; exit 1; }
 
 			echo "🔂) workspace-install: • syncing files to $DISTRO_DIR" >&2

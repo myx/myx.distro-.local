@@ -8,7 +8,7 @@
 
 if [ -z "$MMDAPP" ] ; then
 	set -e
-	export MMDAPP="$( cd $(dirname "$0")/../../../.. ; pwd )"
+	export MMDAPP="$( cd "$( dirname "$0" )/../../../.." && pwd )"
 	echo "$0: Working in: $MMDAPP" >&2
 	[ -d "$MMDAPP/.local" ] || ( echo "⛔ ERROR: expecting '.local' directory." >&2 && exit 1 )
 fi
@@ -70,7 +70,7 @@ fi
 	if [ -d "$tgtPath" ] && [ -d "$tgtPath/.git" ] ; then
 		cd "$tgtPath"
 		if git rev-parse --abbrev-ref HEAD > /dev/null ; then
-			local clonedBranch="`git rev-parse --abbrev-ref HEAD`"
+			local clonedBranch="$( git rev-parse --abbrev-ref HEAD )"
 			if [ "$clonedBranch" != "${specificBranch:-master}" ] && [ "$clonedBranch" != "${specificBranch:-main}" ] ; then
 				echo "GitClonePull: Switch branches: $clonedBranch -> ${specificBranch:-master}..." >&2
 				cd "$tgtPath/.."
@@ -151,7 +151,8 @@ fi
 	local PREFTEXT="$1"
 	shift
 
-	PREFTEXT="$( printf %s "$PREFTEXT" | tr '^' '-' | tr -d '\n' )"
+	PREFTEXT="${PREFTEXT//^/-}"
+	PREFTEXT="${PREFTEXT//$'\n'/}"
 
     ( "$@" 2>&1 \
     		|| ( EXITCODE=$? ; set +x ; echo "⛔ ERROR: exited with error status ($EXITCODE)" ; exit $EXITCODE ) \
@@ -370,9 +371,9 @@ DistroLocalTools(){
 					esac
 				done
 
-				cmds="$( echo "$cmds" | awk '!$0 || $1 == "set" || !seen[$0]++' )"
+				cmds="$( awk '!$0 || $1 == "set" || !seen[$0]++' <<< "$cmds" )"
 
-				printf "\n$MDSC_CMD: Will execute: \n%s\n\n" "$( echo "$cmds" | sed 's|^|    |' )" >&2
+				printf "\n$MDSC_CMD: Will execute: \n%s\n\n" "$( sed 's|^|    |' <<< "$cmds" )" >&2
 
 				( eval "$cmds" ) & wait $! || { set +e ; return 1 ; }
 
@@ -416,9 +417,9 @@ DistroLocalTools(){
 			--upgrade-installed-tools)
 				shift
 				DistroLocalTools $(
-					for ITEM in "deploy" "source" "remote" "agents" ; do
-						[ -d "$MDLT_ORIGIN/myx/myx.distro-$ITEM/sh-scripts" ] || continue
-						printf ' --install-distro-%s' "$ITEM"
+					for distroItem in "deploy" "source" "remote" "agents" ; do
+						[ -d "$MDLT_ORIGIN/myx/myx.distro-$distroItem/sh-scripts" ] || continue
+						printf ' --install-distro-%s' "$distroItem"
 					done
 				) || { set +e ; return 1 ; }
 				return 0

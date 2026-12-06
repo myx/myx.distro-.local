@@ -120,7 +120,7 @@ LocalToolsEmbeddedPython(){ ## the arguments after the option
 	case "$uvVersion" in
 		''|*[!0-9.]*|.*|*.|*..*) LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ;;
 	esac
-	[ "$( printf '%s' "$uvVersion" | tr -cd '.' | wc -c | tr -d ' ' )" = 2 ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
+	[ "$(( $( printf '%s' "$uvVersion" | tr -cd '.' | wc -c ) ))" = 2 ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
 	[ -n "$MMDAPP" ] && [ -d "$MMDAPP/.local" ] || { LocalToolsEmbeddedPythonRefuse "no workspace: MMDAPP is not set, or has no .local" ; return 1 ; }
 
 	triple="$( LocalToolsEmbeddedPythonTriple )" || return 1
@@ -178,7 +178,7 @@ LocalToolsEmbeddedPython(){ ## the arguments after the option
 		## this runs in a subshell of its own, so its exit trap is its own: the folder goes with the run, however it ends
 		embeddedUnpack="$unpackDir" ; trap 'rm -rf -- "$embeddedUnpack"' EXIT
 		tar -xzf "$uvArchive" -C "$unpackDir" || { rm -rf "$unpackDir" ; LocalToolsEmbeddedPythonRefuse "cannot unpack $uvArchive" ; return 1 ; }
-		srcFile="$( find "$unpackDir" -type f -name uv | head -1 )"
+		srcFile="$( find "$unpackDir" -type f -name uv -print -quit )"
 		[ -n "$srcFile" ] || { rm -rf "$unpackDir" ; LocalToolsEmbeddedPythonRefuse "there is no uv in $uvArchive" ; return 1 ; }
 		rm -rf "$embeddedBase/uv"
 		mv "$( dirname "$srcFile" )" "$embeddedBase/uv" || { rm -rf "$unpackDir" ; LocalToolsEmbeddedPythonRefuse "cannot put uv in place: $embeddedBase/uv" ; return 1 ; }

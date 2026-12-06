@@ -30,15 +30,15 @@ case "$1" in
 		fi
 
 		DistroLocalTools --make-console-command --quiet
-		local ITEM TOOL LOWER makeFailed=""
-		for ITEM in "System" "Source" "Deploy" "Remote" "Agents" ; do
+		local distroItem distroTool distroLower makeFailed=""
+		for distroItem in "System" "Source" "Deploy" "Remote" "Agents" ; do
 			# each package's own dispatcher routes '--make-*' to its own '<Item>Tools.Make.include' and establishes its own MDSC_CMD
-			LOWER="$( printf '%s' "$ITEM" | tr '[:upper:]' '[:lower:]' )"
-			TOOL="$MDLT_ORIGIN/myx/myx.distro-$LOWER/sh-scripts/Distro${ITEM}Tools.fn.sh"
+			distroLower="$( printf '%s' "$distroItem" | tr '[:upper:]' '[:lower:]' )"
+			distroTool="$MDLT_ORIGIN/myx/myx.distro-$distroLower/sh-scripts/Distro${distroItem}Tools.fn.sh"
 			# subsystem not installed: skipped; a failing subsystem does not stop the others, and fails the run at the end
-			[ -f "$TOOL" ] || continue
+			[ -f "$distroTool" ] || continue
 			# `Prefix` stamps every line with the subsystem, matching the pull block's label column
-			Prefix -o "distro-$LOWER" "$TOOL" --make-workspace-integrations --quiet || makeFailed="$makeFailed distro-$LOWER"
+			Prefix -o "distro-$distroLower" "$distroTool" --make-workspace-integrations --quiet || makeFailed="$makeFailed distro-$distroLower"
 		done
 
 		[ "$(uname)" != "Darwin" ] || DistroLocalTools --make-setup-mac
