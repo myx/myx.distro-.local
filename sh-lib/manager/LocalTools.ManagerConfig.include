@@ -69,8 +69,8 @@ LocalToolsManagerConfigDigest(){ ## --
 	digestAsked="$*"
 	[ -n "$digestAsked" ] || digestAsked="$digestSubjects"
 	digestUser="$( id -un )"
-	digestSavedSystem="$( < "$MMDAPP/.local/MDLT.settings.env" 2> /dev/null )" || digestSavedSystem=""
-	digestSavedUser="$( < "$MMDAPP/.local/home/$digestUser/MDLT.settings.env" 2> /dev/null )" || digestSavedUser=""
+	digestSavedSystem="$( cat "$MMDAPP/.local/MDLT.settings.env" 2> /dev/null )" || :
+	digestSavedUser="$( cat "$MMDAPP/.local/home/$digestUser/MDLT.settings.env" 2> /dev/null )" || :
 
 	for digestSubject in $digestAsked ; do
 		digestCount=0
@@ -85,7 +85,7 @@ LocalToolsManagerConfigDigest(){ ## --
 				IFS='|' read -r -a digestFields <<< "$digestLine"
 				[ "${digestFields[0]}" = "$digestSubject" ] || continue
 				## its value, from the reader of the scope it is saved in, else its declared default
-				digestValue="$( set -- --.local-config-option-select-default "${digestFields[2]}" "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || digestValue=""
+				digestValue="$( set -- --.local-config-option-select-default "${digestFields[2]}" "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
 				[ -n "$digestValue" ] || digestValue="${digestFields[5]}"
 				## where that value came from, and the file its places save it in
 				digestWhere="default" ; digestSaveFile="$MMDAPP/.local/MDLT.settings.env" ; digestScope="system" ; digestSavedContent="$digestSavedSystem"

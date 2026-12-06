@@ -71,7 +71,7 @@ case "$1" in
 		[ -n "$readFound" ] || { echo "⛔ ERROR: $MDSC_CMD $readOp: the subsystem given is none of the subsystems of this family -- nothing was shown. They are ${localManagerSubsystems// /, }" >&2 ; set +e ; return 1 ; }
 		readDir="$( LocalToolsManagerSubsystemDir "$1" )"
 		[ -f "$readDir/project.inf" ] || readDir="$MDLT_ORIGIN/myx/myx.distro-$1"
-		readRepo="$( LC_ALL=C grep -m1 'source-prepare-pull:repo:' "$readDir/project.inf" 2> /dev/null )" || readRepo=""
+		readRepo="$( LC_ALL=C grep -m1 'source-prepare-pull:repo:' "$readDir/project.inf" 2> /dev/null )" || :
 		if [ -n "$readRepo" ] ; then
 			## <path>:<branch>:<url>, the url the rest after the first two colons; the url itself may hold colons
 			readRepo="${readRepo#*repo:}" ; readRepo="${readRepo#*:}" ; readRepo="${readRepo#*:}"

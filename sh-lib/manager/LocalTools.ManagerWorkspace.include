@@ -46,7 +46,7 @@ LocalToolsManagerWorkspaceOwn(){
 		"$ownRoot/source") ownTooling="source" ;;
 		"$ownRoot/.local") ownTooling=".local" ;;
 	esac
-	ownAccount="$( id -un 2> /dev/null )" || ownAccount=""
+	ownAccount="$( id -un 2> /dev/null )" || :
 	LocalToolsManagerWorkspaceFact name "${ownRoot##*/}"
 	LocalToolsManagerWorkspaceFact path "$ownRoot"
 	LocalToolsManagerWorkspaceFact tooling "$ownTooling"

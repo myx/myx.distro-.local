@@ -33,7 +33,7 @@ if [ -z "$managerActingMember" ] && [ -n "${MDAT_SPAWN_SESSION_ID:-}" ] ; then
 		*)
 			for managerActingRecord in "$MMDAPP/.local/agents/spawned"/*/"$MDAT_SPAWN_SESSION_ID.spawn.md" ; do
 				[ -f "$managerActingRecord" ] || continue
-				managerActingMember="$( LC_ALL=C awk '$0 == "---" { if ( ++fm == 2 ) exit ; next ; } fm == 1 && index( $0, "owner: " ) == 1 { print substr( $0, 8 ) ; exit ; }' "$managerActingRecord" 2> /dev/null )" || managerActingMember=""
+				managerActingMember="$( LC_ALL=C awk '$0 == "---" { if ( ++fm == 2 ) exit ; next ; } fm == 1 && index( $0, "owner: " ) == 1 { print substr( $0, 8 ) ; exit ; }' "$managerActingRecord" 2> /dev/null )" || :
 				[ -z "$managerActingMember" ] || break
 			done
 		;;

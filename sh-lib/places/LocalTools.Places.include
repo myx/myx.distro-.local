@@ -51,8 +51,8 @@ LocalToolsPlacesHome(){ ## -- prints the home
 	## The owner is asked only where MDCI_HOME or getent can name its home, and its stat form goes by $OSTYPE.
 	if [ -n "$placesOwnerHome" ] || command -v getent > /dev/null 2>&1 ; then
 		case "$OSTYPE" in
-			linux*) placesOwner="$( stat -c '%U' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner="" ;;
-			*) placesOwner="$( stat -f '%Su' "${MMDAPP:-.}" 2> /dev/null )" || placesOwner="" ;;
+			linux*) placesOwner="$( stat -c '%U' "${MMDAPP:-.}" 2> /dev/null )" || : ;;
+			*) placesOwner="$( stat -f '%Su' "${MMDAPP:-.}" 2> /dev/null )" || : ;;
 		esac
 	fi
 	if [ -n "$placesOwner" ] ; then
@@ -71,7 +71,7 @@ LocalToolsPlacesHome(){ ## -- prints the home
 ## lives on this machine only. By builtins only.
 LocalToolsPlacesHomeSkills(){ ## variable -- fills it with the home skills path; rc 1 when no home
 	local skillsHome="" skills=""
-	skillsHome="$( LocalToolsPlacesHome )" || skillsHome=""
+	skillsHome="$( LocalToolsPlacesHome )" || :
 	[ -n "$skillsHome" ] || return 1
 	skills="$skillsHome/.claude/skills"
 	[ -d "$skills" ] || [ ! -d "$skillsHome/.agents/skills" ] || skills="$skillsHome/.agents/skills"
@@ -158,8 +158,8 @@ LocalToolsPlacesPathResolve(){ ## workspace, path
 LocalToolsPlacesDirectiveRows(){ ## workspace
 	local rowsWs="${1%/}" rowsLine rowsProject rowsRest rowsKind rowsName rowsCeiling rowsPath rowsGlob rowsWas
 	local rowsShort rowsFull rowsSeen=$'\n'
-	rowsShort="$( hostname -s 2>/dev/null )" || rowsShort=""
-	rowsFull="$( hostname 2>/dev/null )" || rowsFull=""
+	rowsShort="$( hostname -s 2>/dev/null )" || :
+	rowsFull="$( hostname 2>/dev/null )" || :
 	while IFS= read -r rowsLine ; do
 		[ -n "$rowsLine" ] || continue
 		rowsProject="${rowsLine%% *}" ; rowsRest="${rowsLine#* }"

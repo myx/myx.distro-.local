@@ -193,7 +193,7 @@ case "$1" in
 		fi
 		LocalToolsManagerPlaceFind "$commandOp" "$1" || { set +e ; return 1 ; }
 		[ "$placeKind" = "workspace" ] && [ "$placeState" = "present" ] || return 0
-		placeRowText="$( LocalToolsManagerPlaceSource | LocalToolsManagerPlaceRows "$1" )" || placeRowText=""
+		placeRowText="$( LocalToolsManagerPlaceSource | LocalToolsManagerPlaceRows "$1" )" || :
 		IFS=$'\t' read -r -a placeRowFields <<< "$placeRowText"
 		printf 'here\t%s\nsessions\t%s\n' "${placeRowFields[7]:-no}" "${placeRowFields[8]:--}"
 		LocalToolsManagerPlaceCommands "$placePath" | LC_ALL=C awk -F'\t' -v OFS='\t' '{ name = $2 ; gsub( /[[:space:]]+/, "_", name ) ; print "command", name, $1, $3 ; }'

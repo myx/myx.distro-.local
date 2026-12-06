@@ -190,11 +190,11 @@ LocalToolsManagerScopeShown(){ ## key, value
 ## (the registered catalogue) and `-` for any other. A description is plain words: it never holds a value.
 LocalToolsManagerScopeKeyRow(){ ## key
 	local rowValue rowType="setting" rowSpec rowScope rowHolder rowSecret rowHow="" rowState
-	rowValue="$( LocalToolsManagerScopeCall read --select "$1" 2> /dev/null < /dev/null )" || rowValue=""
+	rowValue="$( LocalToolsManagerScopeCall read --select "$1" 2> /dev/null < /dev/null )" || :
 	! LocalToolsManagerScopeSecretKey "$1" || rowType="credential"
 	LocalToolsManagerScopeHook describe "$scopeId" || :
 	rowSpec=""
-	[ -z "$scopeHook" ] || rowSpec="$( "$scopeHook" "$1" 2> /dev/null )" || rowSpec=""
+	[ -z "$scopeHook" ] || rowSpec="$( "$scopeHook" "$1" 2> /dev/null )" || :
 	[ -z "$rowSpec" ] || IFS='|' read -r rowScope rowHolder rowSecret rowHow <<< "$rowSpec"
 	rowHow="${rowHow//[[:space:]]/_}"
 	if [ -z "$rowValue" ] ; then
@@ -357,7 +357,7 @@ case "$1" in
 			*$'\n'*) echo "⛔ ERROR: $MDSC_CMD $1: the value holds more than one line -- nothing was saved" >&2 ; set +e ; return 1 ;;
 		esac
 		printf '%s\n' "$setValue" | LocalToolsManagerScopeCall write --upsert-from-stdin "$3" > /dev/null || { echo "⛔ ERROR: $MDSC_CMD $1: the setting reader refused the write of $3 in $2 -- nothing was saved" >&2 ; set +e ; return 1 ; }
-		setNow="$( LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null )" || setNow=""
+		setNow="$( LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null )" || :
 		if [ "$setNow" != "$setValue" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: $3 could not be saved: $2 does not hold the value after the write" >&2
 			set +e ; return 1

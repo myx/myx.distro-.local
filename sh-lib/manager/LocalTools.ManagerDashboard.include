@@ -77,7 +77,7 @@ LocalToolsManagerDashboardAge(){ ## a date and time as the ISO reader takes it
 	local ageEpoch
 	dashboardAge=""
 	case "${1:-}" in [0123456789][0123456789][0123456789][0123456789]-[01][0123456789]-[0123][0123456789]*) ;; *) return 0 ;; esac
-	ageEpoch="$( LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/output/LocalIsoToEpoch.awk" <<< "$1" 2> /dev/null )" || ageEpoch=""
+	ageEpoch="$( LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/output/LocalIsoToEpoch.awk" <<< "$1" 2> /dev/null )" || :
 	case "$ageEpoch" in ''|*[!0123456789]*) return 0 ;; esac
 	[ "$dashboardNow" -ge "$ageEpoch" ] || return 0
 	dashboardAge=$(( dashboardNow - ageEpoch ))
@@ -143,8 +143,8 @@ LocalToolsManagerDashboardLoad(){ ## load average, processors
 ##                        taken off now. Linux: /proc/uptime.
 LocalToolsManagerDashboardMachine(){
 	local machineKind machineText machineOne="" machineFive="" machineFifteen="" machineRest machineCpus="" machineTotal="" machineFree="" machineBoot="" machineUp="" machineUsed
-	machineKind="$( uname -s 2> /dev/null )" || machineKind=""
-	machineText="$( LC_ALL=C uptime 2> /dev/null )" || machineText=""
+	machineKind="$( uname -s 2> /dev/null )" || :
+	machineText="$( LC_ALL=C uptime 2> /dev/null )" || :
 	case "$machineText" in
 		*'load averages: '*) machineText="${machineText##*load averages: }" ;;
 		*'load average: '*) machineText="${machineText##*load average: }" ;;
@@ -154,27 +154,27 @@ LocalToolsManagerDashboardMachine(){
 	read -r machineOne machineFive machineFifteen machineRest <<< "$machineText" || :
 	case "$machineKind" in
 		Darwin)
-			machineCpus="$( sysctl -n hw.ncpu 2> /dev/null )" || machineCpus=""
-			machineTotal="$( sysctl -n hw.memsize 2> /dev/null )" || machineTotal=""
+			machineCpus="$( sysctl -n hw.ncpu 2> /dev/null )" || :
+			machineTotal="$( sysctl -n hw.memsize 2> /dev/null )" || :
 			machineFree="$( LC_ALL=C vm_stat 2> /dev/null | LC_ALL=C awk '
 				/page size of [0-9]+ bytes/ { pageBytes = $0 ; sub(/.*page size of /, "", pageBytes) ; sub(/ bytes.*/, "", pageBytes) ; }
 				/^Pages (free|inactive|speculative):/ { pageCount = $NF ; sub(/\.$/, "", pageCount) ; if (pageCount ~ /^[0-9]+$/) { pagesFree += pageCount ; pagesSeen++ ; } ; }
 				END { if (pageBytes > 0 && pagesSeen > 0) printf "%.0f\n", pagesFree * pageBytes ; }
 			' )" || machineFree=""
-			machineBoot="$( sysctl -n kern.boottime 2> /dev/null )" || machineBoot=""
+			machineBoot="$( sysctl -n kern.boottime 2> /dev/null )" || :
 		;;
 		FreeBSD)
-			machineCpus="$( sysctl -n hw.ncpu 2> /dev/null )" || machineCpus=""
-			machineTotal="$( sysctl -n hw.physmem 2> /dev/null )" || machineTotal=""
+			machineCpus="$( sysctl -n hw.ncpu 2> /dev/null )" || :
+			machineTotal="$( sysctl -n hw.physmem 2> /dev/null )" || :
 			machineFree="$( sysctl -n hw.pagesize vm.stats.vm.v_free_count vm.stats.vm.v_inactive_count 2> /dev/null | LC_ALL=C awk '
 				NR == 1 { pageBytes = $1 ; next ; }
 				$1 ~ /^[0-9]+$/ { pagesFree += $1 ; pagesSeen++ ; }
 				END { if (pageBytes > 0 && pagesSeen > 0) printf "%.0f\n", pagesFree * pageBytes ; }
 			' )" || machineFree=""
-			machineBoot="$( sysctl -n kern.boottime 2> /dev/null )" || machineBoot=""
+			machineBoot="$( sysctl -n kern.boottime 2> /dev/null )" || :
 		;;
 		Linux)
-			machineCpus="$( getconf _NPROCESSORS_ONLN 2> /dev/null )" || machineCpus=""
+			machineCpus="$( getconf _NPROCESSORS_ONLN 2> /dev/null )" || :
 			if [ -r /proc/meminfo ] ; then
 				read -r machineTotal machineFree machineRest <<< "$( LC_ALL=C awk '
 					$1 == "MemTotal:" { memTotal = $2 ; }

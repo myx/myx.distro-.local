@@ -46,7 +46,7 @@ case "$1" in
 		## under its own name or the one it had before, as that reader applies both. A name --style gave is
 		## already in managerStyle and is never overridden. Where nothing is saved, the screen keeps its own default.
 		if [ -z "$managerStyle" ] ; then
-			managerStyle="$( set -- --.local-config-option-select-default MDLT_MANAGER_STYLE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || managerStyle=""
+			managerStyle="$( set -- --.local-config-option-select-default MDLT_MANAGER_STYLE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
 		fi
 		managerConsoleApp="$( LocalToolsManagerConsoleApp )"
 
@@ -72,14 +72,14 @@ case "$1" in
 		## screen reads itself; else the one the user saved, handed on in the screen's
 		## environment alone.
 		if [ -z "${MDLT_MANAGER_SPACERS:-}" ] ; then
-			managerSpacers="$( set -- --.local-config-option-select-default MDLT_MANAGER_SPACERS "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || managerSpacers=""
+			managerSpacers="$( set -- --.local-config-option-select-default MDLT_MANAGER_SPACERS "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
 			[ -z "$managerSpacers" ] || local -x MDLT_MANAGER_SPACERS="$managerSpacers"
 		fi
 
 		## THE MOUSE OF THIS START: MDLT_MANAGER_MOUSE, beside the spacers and read the same way,
 		## a console setting of .local. `disable` leaves the mouse to the terminal.
 		if [ -z "${MDLT_MANAGER_MOUSE:-}" ] ; then
-			managerMouse="$( set -- --.local-config-option-select-default MDLT_MANAGER_MOUSE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || managerMouse=""
+			managerMouse="$( set -- --.local-config-option-select-default MDLT_MANAGER_MOUSE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
 			[ -z "$managerMouse" ] || local -x MDLT_MANAGER_MOUSE="$managerMouse"
 		fi
 
