@@ -124,7 +124,7 @@ LocalToolsManagerDashboardMachine(){
 		Linux)
 			machineCpus="$( getconf _NPROCESSORS_ONLN 2> /dev/null )" || :
 			if [ -r /proc/meminfo ] ; then
-				read -r machineTotal machineFree machineRest <<< "$( LC_ALL=C awk '
+				read -r machineTotal machineFree machineRest <<< "$( awk '
 					$1 == "MemTotal:" { memTotal = $2 ; }
 					$1 == "MemAvailable:" { memAvailable = $2 ; memSaid = 1 ; }
 					$1 == "MemFree:" || $1 == "Buffers:" || $1 == "Cached:" { memLoose += $2 ; }
@@ -233,9 +233,9 @@ case "$1" in
 			set +e ; return 1
 		fi
 		## The two kinds of line of the list, each in the order of the list.
-		readPanels="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroup" '$1 == "panel" && $2 == wantGroup && NF >= 7 { print ; }' "$readList" )"
+		readPanels="$( awk -F'\t' -v wantGroup="$readGroup" '$1 == "panel" && $2 == wantGroup && NF >= 7 { print ; }' "$readList" )"
 		## each group line behind the count of its panels, so the list is read once for every group
-		readGroups="$( LC_ALL=C awk -F'\t' '$1 == "panel" && NF >= 7 { panelCount[$2]++ ; } $1 == "group" && NF >= 5 { groupLine[++groupTotal] = $0 ; groupName[groupTotal] = $2 ; } END { for ( groupNo = 1 ; groupNo <= groupTotal ; groupNo++ ) { printf "%d\t%s\n", panelCount[groupName[groupNo]], groupLine[groupNo] ; } ; }' "$readList" )"
+		readGroups="$( awk -F'\t' '$1 == "panel" && NF >= 7 { panelCount[$2]++ ; } $1 == "group" && NF >= 5 { groupLine[++groupTotal] = $0 ; groupName[groupTotal] = $2 ; } END { for ( groupNo = 1 ; groupNo <= groupTotal ; groupNo++ ) { printf "%d\t%s\n", panelCount[groupName[groupNo]], groupLine[groupNo] ; } ; }' "$readList" )"
 		if [ "$readGroup" != "root" ] ; then
 			readFound="false"
 			while IFS="$readTab" read -r readCount readKind readGroupOf readLabel readWhen readInclude ; do

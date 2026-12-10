@@ -215,7 +215,7 @@ LocalToolsPlacesLocalUpdate(){ ## workspace, directives|owner:<name> -- rows on 
 	local updateWs="${1%/}" updateMode="$2" updateFile updateNew updateRc=0
 	[ -n "$updateWs" ] && [ -d "$updateWs" ] || return 1
 	updateFile="$( LocalToolsPlacesLocalFile "$updateWs" )"
-	updateNew="$( LC_ALL=C awk -F'\t' 'NF >= 5' )"
+	updateNew="$( awk -F'\t' 'NF >= 5' )"
 	if ! LocalToolsPlacesLockTake "$updateFile" ; then
 		echo "⛔ ERROR: places: $updateFile is busy, lock not acquired after 10 attempts: $updateFile.lock" >&2
 		return 1
@@ -225,7 +225,7 @@ LocalToolsPlacesLocalUpdate(){ ## workspace, directives|owner:<name> -- rows on 
 		if [ "$updateMode" = directives ] ; then
 			[ -z "$updateNew" ] || printf '%s\n' "$updateNew"
 		else
-			[ ! -f "$updateFile" ] || LC_ALL=C awk -F'\t' 'NF >= 5 && $5 != "workspace" && $5 != "owner"' "$updateFile"
+			[ ! -f "$updateFile" ] || awk -F'\t' 'NF >= 5 && $5 != "workspace" && $5 != "owner"' "$updateFile"
 			[ -z "$updateNew" ] || printf '%s\n' "$updateNew"
 		fi
 		[ ! -f "$updateFile" ] || LC_ALL=C awk -F'\t' -v mode="$updateMode" '
@@ -258,8 +258,8 @@ LocalToolsPlacesSharedUpdate(){ ## workspace
 		return 1
 	fi
 	{
-		[ ! -f "$sharedFile" ] || LC_ALL=C awk -F'\t' -v ws="$sharedWs" '!( NF >= 2 && $2 == ws )' "$sharedFile"
-		LC_ALL=C awk -F'\t' -v ws="$sharedWs" 'NF >= 5 && !( $1 in seen ) { seen[$1] = 1 ; print $1 "\t" ws ; }' "$( LocalToolsPlacesLocalFile "$sharedWs" )"
+		[ ! -f "$sharedFile" ] || awk -F'\t' -v ws="$sharedWs" '!( NF >= 2 && $2 == ws )' "$sharedFile"
+		awk -F'\t' -v ws="$sharedWs" 'NF >= 5 && !( $1 in seen ) { seen[$1] = 1 ; print $1 "\t" ws ; }' "$( LocalToolsPlacesLocalFile "$sharedWs" )"
 	} > "$sharedFile.tmp.$$" && mv -f "$sharedFile.tmp.$$" "$sharedFile" || sharedRc=1
 	rm -f "$sharedFile.tmp.$$" 2>/dev/null
 	LocalToolsPlacesLockGive "$sharedFile"
@@ -278,16 +278,16 @@ LocalToolsPlacesSourceRows(){ ## workspace, flags
 	sourceShared="$( LocalToolsPlacesSharedFile )"
 	sourceLegacy="$( LocalToolsPlacesLegacyFile )"
 	if [ -n "$sourceWs" ] && [ -r "$( LocalToolsPlacesLocalFile "$sourceWs" )" ] ; then
-		LC_ALL=C awk -F'\t' -v OFS='\t' -v root="$sourceWs" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "local" ; }' "$( LocalToolsPlacesLocalFile "$sourceWs" )"
+		awk -F'\t' -v OFS='\t' -v root="$sourceWs" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "local" ; }' "$( LocalToolsPlacesLocalFile "$sourceWs" )"
 	fi
 	if [ -r "$sourceShared" ] ; then
 		while IFS= read -r sourceRoot ; do
 			[ -n "$sourceRoot" ] || continue
 			sourceFile="$( LocalToolsPlacesLocalFile "$sourceRoot" )"
 			if [ -r "$sourceFile" ] ; then
-				LC_ALL=C awk -F'\t' -v OFS='\t' -v root="$sourceRoot" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "other" ; }' "$sourceFile"
+				awk -F'\t' -v OFS='\t' -v root="$sourceRoot" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "other" ; }' "$sourceFile"
 			else
-				LC_ALL=C awk -F'\t' -v OFS='\t' -v root="$sourceRoot" '
+				awk -F'\t' -v OFS='\t' -v root="$sourceRoot" '
 					NF >= 2 && $2 == root {
 						own = root ; sub( /.*\//, "", own )
 						if ( $1 == own ) print $1, "workspace", "read-write", root, root, "workspace", "other"
@@ -295,11 +295,11 @@ LocalToolsPlacesSourceRows(){ ## workspace, flags
 					}
 				' "$sourceShared"
 			fi
-		done <<< "$( LC_ALL=C awk -F'\t' -v ws="$sourceWs" 'NF >= 2 && $2 ~ /^\// && $2 != ws && !( $2 in seen ) { seen[$2] = 1 ; print $2 ; }' "$sourceShared" )"
+		done <<< "$( awk -F'\t' -v ws="$sourceWs" 'NF >= 2 && $2 ~ /^\// && $2 != ws && !( $2 in seen ) { seen[$2] = 1 ; print $2 ; }' "$sourceShared" )"
 	fi
 	case "$sourceFlags" in *" nolegacy "*) return 0 ;; esac
 	if [ -r "$sourceLegacy" ] && [ ! -e "$sourceLegacy.imported" ] ; then
-		LC_ALL=C awk -v OFS='\t' -v file="$sourceLegacy" '
+		awk -v OFS='\t' -v file="$sourceLegacy" '
 			/^\// { p = $0 ; sub( /\/+$/, "", p ) ; if ( p == "" ) next ; n = p ; sub( /.*\//, "", n ) ; print n, "workspace", "read-write", p, "-", "owner", "legacy" ; }
 		' "$sourceLegacy"
 	fi
@@ -317,7 +317,7 @@ LocalToolsPlacesMergedText(){ ## workspace, flags
 	{
 		LocalToolsPlacesBuiltinRows "$1"
 		LocalToolsPlacesSourceRows "$1" "${2:-}" | LocalToolsPlacesRowsCustom "$mergedRows"
-	} | LC_ALL=C awk -F'\t' -v OFS='\t' -v quiet="$mergedQuiet" '
+	} | awk -F'\t' -v OFS='\t' -v quiet="$mergedQuiet" '
 		function wsName( root ) { if ( root == "-" ) return "legacy" ; sub( /.*\//, "", root ) ; return root ; }
 		NF >= 7 { n++ ; N[n] = $1 ; K[n] = $2 ; C[n] = $3 ; P[n] = $4 ; R[n] = $5 ; B[n] = $6 ; T[n] = $7 ; }
 		END {
@@ -370,8 +370,8 @@ LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
 	rootsShared="$( LocalToolsPlacesSharedFile )"
 	{
 		[ -z "$rootsFirst" ] || printf '%s\n' "$rootsFirst"
-		LocalToolsPlacesMergedText "${rootsFirst:-${MMDAPP:-}}" quiet | LC_ALL=C awk -F'\t' '$2 == "workspace" && $4 ~ /^\// { print $4 ; }'
-		[ ! -r "$rootsShared" ] || LC_ALL=C awk -F'\t' 'NF >= 2 && $2 ~ /^\// { print $2 ; }' "$rootsShared"
+		LocalToolsPlacesMergedText "${rootsFirst:-${MMDAPP:-}}" quiet | awk -F'\t' '$2 == "workspace" && $4 ~ /^\// { print $4 ; }'
+		[ ! -r "$rootsShared" ] || awk -F'\t' 'NF >= 2 && $2 ~ /^\// { print $2 ; }' "$rootsShared"
 	## A RUN'S SANDBOX OR A CHECK'S RIG IS NEVER A WORKSPACE: a tool or a check installed inside one may have registered it, and
 	## every reader of this list would then walk that folder as a workspace of the machine.
 	## With `with-rig`, a root in the given workspace's own rig (sh-test/<rig> under .local/agents/scratch/) is kept, never the given one.
@@ -396,12 +396,12 @@ LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
 LocalToolsPlacesResolve(){ ## workspace, name
 	local resolveText resolvePath resolveAlt
 	resolveText="$( LocalToolsPlacesMergedText "$1" quiet )"
-	resolvePath="$( printf '%s\n' "$resolveText" | LC_ALL=C awk -F'\t' -v want="$2" '
+	resolvePath="$( printf '%s\n' "$resolveText" | awk -F'\t' -v want="$2" '
 		{ root = $5 ; sub( /.*\//, "", root ) ; }
 		NF >= 6 && ( $1 == want || $1 "@" root == want ) { print $4 ; exit ; }
 	' )"
 	if [ -z "$resolvePath" ] ; then
-		resolveAlt="$( printf '%s\n' "$resolveText" | LC_ALL=C awk -F'\t' -v want="$2" 'index( $1, want "@" ) == 1 { printf( "%s%s", sep, $1 ) ; sep = ", " ; }' )"
+		resolveAlt="$( printf '%s\n' "$resolveText" | awk -F'\t' -v want="$2" 'index( $1, want "@" ) == 1 { printf( "%s%s", sep, $1 ) ; sep = ", " ; }' )"
 		if [ -n "$resolveAlt" ] ; then
 			echo "🙋 WARNING: place $2 names places in several workspaces, name one of: $resolveAlt" >&2
 		else
@@ -458,7 +458,7 @@ LocalToolsPlacesOwnerUpsert(){ ## workspace, name, kind, ceiling, path
 	if [ "$upsertName" = "${upsertWs##*/}" ] ; then
 		upsertHeld="workspace"$'\t'"read-write"$'\t'"$upsertWs"$'\t'"workspace"
 	else
-		upsertHeld="$( LC_ALL=C awk -F'\t' -v n="$upsertName" 'NF >= 5 && $1 == n { print $2 "\t" $3 "\t" $4 "\t" $5 ; exit ; }' "$( LocalToolsPlacesLocalFile "$upsertWs" )" 2> /dev/null )"
+		upsertHeld="$( awk -F'\t' -v n="$upsertName" 'NF >= 5 && $1 == n { print $2 "\t" $3 "\t" $4 "\t" $5 ; exit ; }' "$( LocalToolsPlacesLocalFile "$upsertWs" )" 2> /dev/null )"
 	fi
 	if [ -n "$upsertHeld" ] ; then
 		upsertHeldBy="${upsertHeld##*$'\t'}" ; upsertHeldPath="${upsertHeld%$'\t'*}" ; upsertHeldPath="${upsertHeldPath##*$'\t'}"
@@ -491,14 +491,14 @@ LocalToolsPlacesOwnerForget(){ ## workspace, name
 		return 1
 	fi
 	LocalToolsPlacesLegacyImport "$forgetWs" || return 1
-	forgetBy="$( LC_ALL=C awk -F'\t' -v n="$forgetName" 'NF >= 5 && $1 == n { print $5 ; exit ; }' "$( LocalToolsPlacesLocalFile "$forgetWs" )" 2> /dev/null )"
+	forgetBy="$( awk -F'\t' -v n="$forgetName" 'NF >= 5 && $1 == n { print $5 ; exit ; }' "$( LocalToolsPlacesLocalFile "$forgetWs" )" 2> /dev/null )"
 	case "$forgetBy" in
 		owner)
 			LocalToolsPlacesLocalUpdate "$forgetWs" "owner:$forgetName" < /dev/null || return 1
 			echo "# $MDSC_CMD --owner-workspace-forget: removed: $forgetName" >&2
 		;;
 		'')
-			forgetElse="$( LocalToolsPlacesMergedText "$forgetWs" quiet | LC_ALL=C awk -F'\t' -v n="$forgetName" '$1 == n || index( $1, n "@" ) == 1 { printf( "%s%s", sep, $5 ) ; sep = ", " ; }' )"
+			forgetElse="$( LocalToolsPlacesMergedText "$forgetWs" quiet | awk -F'\t' -v n="$forgetName" '$1 == n || index( $1, n "@" ) == 1 { printf( "%s%s", sep, $5 ) ; sep = ", " ; }' )"
 			if [ -n "$forgetElse" ] ; then
 				echo "# $MDSC_CMD --owner-workspace-forget: not registered by this workspace, nothing to do: $forgetName is registered by $forgetElse -- forget it there" >&2
 			else
@@ -542,7 +542,7 @@ LocalToolsPlacesLegacyImport(){ ## workspace
 	importLegacy="$( LocalToolsPlacesLegacyFile )"
 	[ -f "$importLegacy" ] && [ ! -e "$importLegacy.imported" ] || return 0
 	importLocal="$( LocalToolsPlacesLocalFile "$importWs" )"
-	importRows="$( LC_ALL=C awk -F'\t' '
+	importRows="$( awk -F'\t' '
 		FILENAME == ARGV[1] { if ( NF >= 4 ) known[$4] = 1 ; next ; }
 		FILENAME == ARGV[2] { if ( NF >= 5 ) taken[$1] = $4 ; next ; }
 		/^\// {
@@ -558,5 +558,5 @@ LocalToolsPlacesLegacyImport(){ ## workspace
 		printf '%s\n' "$importRows" | LocalToolsPlacesLocalUpdate "$importWs" "owner:" || return 1
 	fi
 	printf '# imported into %s on %s\n' "$importWs" "$( date -u +%Y-%m-%dT%H:%M:%SZ )" > "$importLegacy.imported" || return 1
-	echo "# places: the earlier workspace list $importLegacy is imported: $( printf '%s' "$importRows" | LC_ALL=C awk 'END { print NR + 0 ; }' ) row(s), and is not read any more" >&2
+	echo "# places: the earlier workspace list $importLegacy is imported: $( printf '%s' "$importRows" | awk 'END { print NR + 0 ; }' ) row(s), and is not read any more" >&2
 }

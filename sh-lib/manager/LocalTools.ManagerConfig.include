@@ -64,8 +64,8 @@ LocalToolsManagerConfigDigest(){ ## --
 	done
 
 	## What is declared, in declaration order: its labels, then the subjects its settings name.
-	digestLabelled=" $( printf '%s' "$digestLabels" | LC_ALL=C awk -F'|' '$1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
-	digestSubjects=" $( printf '%s' "$digestRows" | LC_ALL=C awk -F'|' 'NF >= 4 && $1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
+	digestLabelled=" $( printf '%s' "$digestLabels" | awk -F'|' '$1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
+	digestSubjects=" $( printf '%s' "$digestRows" | awk -F'|' 'NF >= 4 && $1 != "" && !( $1 in seen ) { seen[$1] = 1 ; printf "%s ", $1 ; }' ) "
 	digestAsked="$*"
 	[ -n "$digestAsked" ] || digestAsked="$digestSubjects"
 	digestUser="$( id -un )"

@@ -10,7 +10,7 @@
 ## What the console registered of one kind: its lines after the kind, TAB-separated, from the list file the dispatcher arm named.
 LocalToolsManagerScopeRegistered(){ ## kind
 	[ -n "${managerConsoleScopeList:-}" ] && [ -f "$managerConsoleScopeList" ] || return 0
-	LC_ALL=C awk -F'\t' -v recordKind="$1" '$1 == recordKind && NF >= 3 { print ; }' "$managerConsoleScopeList"
+	awk -F'\t' -v recordKind="$1" '$1 == recordKind && NF >= 3 { print ; }' "$managerConsoleScopeList"
 }
 
 ## A function the console registered, brought in: its include sourced and the function checked; rc 1, said, for one that is none.
@@ -178,7 +178,7 @@ LocalToolsManagerScopeUndeclaredKeys(){
 	[ -n "$undeclaredRest" ] || return 0
 	undeclaredTools="$MDLT_ORIGIN/myx/myx.distro-agents/sh-scripts/DistroAgentsTools.fn.sh"
 	[ -f "$undeclaredTools" ] || { printf '%s' "$undeclaredRest" ; return 0 ; }
-	undeclaredAgentKeys=" $( "${BASH:-bash}" "$undeclaredTools" --manager-config-digest --full 2> /dev/null | LC_ALL=C awk -F'\t' '$1 == "line" && $15 == "settings" && $4 != "" { print $4 ; }' | LC_ALL=C tr '\n' ' ' ) "
+	undeclaredAgentKeys=" $( "${BASH:-bash}" "$undeclaredTools" --manager-config-digest --full 2> /dev/null | awk -F'\t' '$1 == "line" && $15 == "settings" && $4 != "" { print $4 ; }' | LC_ALL=C tr '\n' ' ' ) "
 	printf '%s' "$undeclaredRest" | while IFS= read -r undeclaredKey ; do
 		[ -n "$undeclaredKey" ] || continue
 		case "$undeclaredAgentKeys" in *" $undeclaredKey "*) continue ;; esac
@@ -310,7 +310,7 @@ case "$1" in
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		if [ "$1" = --manager-scope-reset ] ; then
-			takeUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
+			takeUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
 			if [ -n "$takeUndeclared" ] ; then
 				echo "⛔ ERROR: $MDSC_CMD $1: $2 holds ${takeUndeclared} and no declaration gives them a default -- nothing was reset. A declaration is a settings-rows.list row of an installed package, or a settings line of the agents console's digest" >&2
 				set +e ; return 1

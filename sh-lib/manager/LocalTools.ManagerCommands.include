@@ -50,7 +50,7 @@ LocalToolsManagerPlaceCommands(){ ## workspace root
 ## naming the operation that lists them.
 LocalToolsManagerCommandRun(){ ## operation, what the command belongs to (for the message), workspace root, command name
 	local commandRow commandStatus=0
-	commandRow="$( LocalToolsManagerPlaceCommands "$3" | commandWanted="$4" LC_ALL=C awk -F'\t' '
+	commandRow="$( LocalToolsManagerPlaceCommands "$3" | commandWanted="$4" awk -F'\t' '
 		BEGIN { wanted = ENVIRON["commandWanted"] ; gsub( /[[:space:]]+/, "_", wanted ) ; }
 		{ name = $2 ; gsub( /[[:space:]]+/, "_", name ) ; if ( name == wanted ) { print ; exit ; } ; }
 	' )"
