@@ -1,19 +1,8 @@
 ##
-## LocalManagerScreen.Features.py -- the optional features of the tool family (`setup.feature-*` of mdci-packages-myx: local AI and LanceDB), in two places of the console:
-## `Optional Features`, a folder of `Installed Subsystems`, which lists them with their parts and installs, updates and uninstalls a part; and `Local AI`, a folder of
-## `This Machine`, which lists the parts of the local AI with their size and state, and uses them: a free prompt to a chat model, a voice test, and a `local` preset made
-## from a model.
-## A part of the manager screen (LocalManagerScreen.py of this package, sh-lib/manager), which executes it, in its own namespace, after the whole of `myx.distro-agents`
-## (the row `AgentsManagerScreen.Terminal.py` there places it). It is plain text of the screen and is never run by itself.
+## LocalManagerScreen.Features.py -- the optional features of the tool family (`setup.feature-*`: local AI and LanceDB) in `Optional Features` and in `Local AI` (a folder of `This Machine`): list, install, update, uninstall and use a part.
+## A part of the manager screen (LocalManagerScreen.py of this package), executed in its own namespace after `myx.distro-agents`; never run by itself.
+## It renders and decides nothing: the list, the plan of a part (the operation without `--yes`) and the uses come from `--manager-feature-*`; the screen reads no file of a feature and keeps no table of its parts.
 ##
-## IT RENDERS AND DECIDES NOTHING. What a feature is, how big, whether it runs and which command applies to it is what `--manager-feature-list` prints (AgentsTools.ManagerFeature.include,
-## which asks each feature's own check fragment); the plan of a part, its needs and its space, is what `--manager-feature-part` prints without `--yes`, and the run is the same
-## operation with `--yes`, started only after the plan was shown and Run was pressed. The prompt, the voice test and the preset are `--manager-feature-ask`, `--manager-feature-stt-test`
-## and `--manager-feature-preset`. The screen reads no file of a feature and keeps no table of its parts.
-##
-
-## ---- the rows of `--manager-feature-list` ----
-
 ## The fields of a `feature` or `part` row, after its first.
 FEATURE_FIELDS = ("feature", "part", "state", "disk", "memory", "running", "install", "update", "uninstall", "detail")
 ## How a state reads on the screen.
@@ -26,97 +15,78 @@ FEATURE_PLAN_READ = "full:feature-part"
 CALLS["feature-ask"] = ["--manager-feature-ask", "{id}"]
 CALLS["feature-preset"] = ["--manager-feature-preset", "{id}"]
 CALLS["feature-stt"] = ["--manager-feature-stt-test"]
-PLAN_FORMS["feature-plan"] = formRow("feature-plan", lambda text: text, "reading-dialog")
+PLAN_FORMS["feature-plan"] = formRow("feature-plan", lambda planFormText: planFormText, "reading-dialog")
 
 
-def featureStateWords(state):
-    return FEATURE_STATE_WORDS.get(state, state)
-
-
-## The look of a state: an installed part plain bold, a broken one bad, any other dim.
-def featureLook(state):
-    return BOLD if state == "installed" else (LEVEL_BAD if state == "broken" else DIM)
-
-
-## What a part is offered besides its commands, by what the tooling says it is (`part=chat`, `part=stt` in its detail): the uses of an installed part.
-def featureDetail(held, name):
-    for item in unspaced(held["detail"]).split(","):
-        key, equals, value = item.partition("=")
-        if equals and key.strip() == name:
-            return value.strip()
+## What an installed part is offered besides its commands, by what the tooling says it is (`part=chat`, `part=stt` in its detail).
+def featureDetail(detailHeld, detailName):
+    for detailItem in unspaced(detailHeld["detail"]).split(","):
+        detailKey, detailEquals, detailValue = detailItem.partition("=")
+        if detailEquals and detailKey.strip() == detailName:
+            return detailValue.strip()
     return ""
 
 
 FEATURE_USES = {"chat": (("ask", "Ask a prompt"), ("preset", "Make a local preset")), "stt": (("voice", "Voice test"),)}
 
 
-## What `--manager-feature-list` printed, as rows in the order it printed them: a feature a row with its parts under it, each with the commands the tooling gives it, and
-## (`uses`) under an installed part what it can be used for. A line of another name and one too short are left out; `only` keeps one feature.
-def parseFeatureLevels(readKey, level, text, only=None, uses=False):
-    rows = []
-    for printed in text.split("\n"):
-        fields = printed.split("\t")
-        if fields[0] not in ("feature", "part") or len(fields) <= len(FEATURE_FIELDS):
+## The rows `--manager-feature-list` printed, in its order: a feature with its parts under it, each with the commands the tooling gives it and, under an installed part, its uses; `only` keeps one feature.
+def parseFeatureLevels(readKey, parseLevel, parseText, parseOnly=None, parseUses=False):
+    parseRows = []
+    for parsePrinted in parseText.split("\n"):
+        parseFields = parsePrinted.split("\t")
+        if parseFields[0] not in ("feature", "part") or len(parseFields) <= len(FEATURE_FIELDS):
             continue
-        held = dict(zip(FEATURE_FIELDS, fields[1:]))
-        if only is not None and held["feature"] != only:
+        parseHeld = dict(zip(FEATURE_FIELDS, parseFields[1:]))
+        if parseOnly is not None and parseHeld["feature"] != parseOnly:
             continue
-        isPart = fields[0] == "part"
-        row = newRow(held["feature"] + ("/" + held["part"] if isPart else ""), held["part"] if isPart else held["feature"], "feature-part" if isPart else "feature", False, fields)
-        row["feature"] = held
-        row["isPart"] = isPart
-        row["indent"] = 1 if isPart else 0
-        row["tail"] = featureStateWords(held["state"]) + (", " + shortBytes(held["disk"]) if held["disk"] not in ("0", "-") else "")
-        row["look"] = featureLook(held["state"])
-        rows.append(row)
-        for what in FEATURE_COMMANDS:
+        parseIsPart = parseFields[0] == "part"
+        parseRow = newRow(parseHeld["feature"] + ("/" + parseHeld["part"] if parseIsPart else ""), parseHeld["part"] if parseIsPart else parseHeld["feature"], "feature-part" if parseIsPart else "feature", False, parseFields)
+        parseRow["feature"] = parseHeld
+        parseRow["isPart"] = parseIsPart
+        parseRow["indent"] = 1 if parseIsPart else 0
+        parseRow["tail"] = FEATURE_STATE_WORDS.get(parseHeld["state"], parseHeld["state"]) + (", " + shortBytes(parseHeld["disk"]) if parseHeld["disk"] not in ("0", "-") else "")
+        ## the look of a state: an installed part plain bold, a broken one bad, any other dim
+        parseRow["look"] = BOLD if parseHeld["state"] == "installed" else (LEVEL_BAD if parseHeld["state"] == "broken" else DIM)
+        parseRows.append(parseRow)
+        for parseWhat in FEATURE_COMMANDS:
             ## the command as the tooling printed it: its words are its own, and an underscore in one (q4_k_m) is no space
-            words = held[what].split()
-            if "--manager-feature-part" not in words or len(words) < words.index("--manager-feature-part") + 4:
+            parseWords = parseHeld[parseWhat].split()
+            if "--manager-feature-part" not in parseWords or len(parseWords) < parseWords.index("--manager-feature-part") + 4:
                 continue
-            at = words.index("--manager-feature-part")
-            command = newRow("%s:%s" % (row["id"], what), what.capitalize() + (" " + held["part"] if isPart else ""), "feature-command", False, fields)
-            command["indent"] = 2
-            command["featureCommand"] = {"what": what, "words": words[at:at + 4], "feature": words[at + 2], "part": words[at + 3], "state": held["state"]}
-            rows.append(command)
-            ## the row's own way into an installer: the first command the tooling offers it. Kept apart from a command
-            ## row's `featureCommand`, so the feature or part keeps its own facts in the left pane.
-            row.setdefault("offeredCommand", command["featureCommand"])
-        if uses and isPart and held["state"] == "installed":
-            for use, label in FEATURE_USES.get(featureDetail(held, "part"), ()):
-                useRow = newRow("%s:%s" % (row["id"], use), label, "feature-use", False, fields)
-                useRow["indent"] = 2
-                useRow["featureUse"] = {"use": use, "part": held["part"], "model": held["part"]}
-                rows.append(useRow)
-    return {level: rows}
+            parseAt = parseWords.index("--manager-feature-part")
+            parseCommand = newRow("%s:%s" % (parseRow["id"], parseWhat), parseWhat.capitalize() + (" " + parseHeld["part"] if parseIsPart else ""), "feature-command", False, parseFields)
+            parseCommand["indent"] = 2
+            parseCommand["featureCommand"] = {"what": parseWhat, "words": parseWords[parseAt:parseAt + 4], "feature": parseWords[parseAt + 2], "part": parseWords[parseAt + 3], "state": parseHeld["state"]}
+            parseRows.append(parseCommand)
+            ## the first command the tooling offers the row, apart from a command row's `featureCommand`, so the feature or part keeps its own facts in the left pane
+            parseRow.setdefault("offeredCommand", parseCommand["featureCommand"])
+        if parseUses and parseIsPart and parseHeld["state"] == "installed":
+            for parseUse, parseLabel in FEATURE_USES.get(featureDetail(parseHeld, "part"), ()):
+                parseUseRow = newRow("%s:%s" % (parseRow["id"], parseUse), parseLabel, "feature-use", False, parseFields)
+                parseUseRow["indent"] = 2
+                parseUseRow["featureUse"] = {"use": parseUse, "part": parseHeld["part"], "model": parseHeld["part"]}
+                parseRows.append(parseUseRow)
+    return {parseLevel: parseRows}
 
 
 ROW_FORMS["features"] = {"parse": parseFeatureLevels}
-ROW_FORMS["features-ai"] = {"parse": lambda readKey, level, text: parseFeatureLevels(readKey, level, text, "setup.feature-local-ai", True)}
-
-
-## The facts of a feature or a part, for the left pane.
-def featureFacts(held):
-    return [("feature", held["feature"]), ("part", "" if held["part"] == "-" else held["part"]),
-            ("state", featureStateWords(held["state"]), featureLook(held["state"])),
-            ("on disk", shortBytes(held["disk"])), ("in memory", ("about " + shortBytes(held["memory"])) if held["memory"] not in ("0", "-") else "-"),
-            ("runs", {"yes": "yes", "no": "no"}.get(held["running"], "")),
-            ("detail", unspaced(held["detail"]))]
+ROW_FORMS["features-ai"] = {"parse": lambda readKey, aiFormLevel, aiFormText: parseFeatureLevels(readKey, aiFormLevel, aiFormText, "setup.feature-local-ai", True)}
 
 
 ## The folder as a table, for the left pane: every feature and part, its state in its colour, its size on disk and what it takes in memory, and whether it runs.
-def featuresSummary(state, path, row, form):
-    rows = state.rows.get(levelKey(path))
-    if rows is None:
+def featuresSummary(summaryState, summaryPath, summaryRow, summaryForm):
+    summaryRows = summaryState.rows.get(levelKey(summaryPath))
+    if summaryRows is None:
         return None
-    held = [one for one in rows if one.get("feature")]
-    if not held:
+    summaryHeld = [summaryOne for summaryOne in summaryRows if summaryOne.get("feature")]
+    if not summaryHeld:
         return [looked("The operation listed no feature.", BOLD)]
-    return tableSummaryLines(state, ("FEATURE", "STATE", "DISK", "MEMORY", "RUNS"),
-                             [[(one["feature"]["part"] if one["isPart"] else one["feature"]["feature"]), featureStateWords(one["feature"]["state"]),
-                               shortBytes(one["feature"]["disk"]), shortBytes(one["feature"]["memory"]), one["feature"]["running"]] for one in held],
+    return tableSummaryLines(summaryState, ("FEATURE", "STATE", "DISK", "MEMORY", "RUNS"),
+                             [[(summaryOne["feature"]["part"] if summaryOne["isPart"] else summaryOne["feature"]["feature"]), FEATURE_STATE_WORDS.get(summaryOne["feature"]["state"], summaryOne["feature"]["state"]),
+                               shortBytes(summaryOne["feature"]["disk"]), shortBytes(summaryOne["feature"]["memory"]), summaryOne["feature"]["running"]] for summaryOne in summaryHeld],
                              ("key", "enum", "text", "text", "enum"),
-                             looks=[[BOLD, featureLook(one["feature"]["state"]), None, None, None] for one in held])
+                             looks=[[BOLD, BOLD if summaryOne["feature"]["state"] == "installed" else (LEVEL_BAD if summaryOne["feature"]["state"] == "broken" else DIM), None, None, None] for summaryOne in summaryHeld])
 
 
 FEATURE_RUNS = {
@@ -132,21 +102,24 @@ FEATURE_USES_SAY = {
 
 
 ## The row selected, for the left pane: a feature or a part by its facts; a command by what it runs; a use by what it does.
-def featuresFocus(state, row):
-    if row.get("featureCommand"):
-        command = row["featureCommand"]
-        return [looked("%s %s" % (command["what"].capitalize(), command["part"]), BOLD)] + factLines([
-            ("runs", "DistroAgentsTools.fn.sh " + " ".join(command["words"])),
-        ], state.viewWidth) + [""] + wrapToCells(FEATURE_RUNS[command["what"]], max(10, state.viewWidth - 1))
-    if row.get("featureUse"):
-        use = row["featureUse"]
-        return [looked(row["label"], BOLD)] + factLines([("model" if use["use"] != "voice" else "part", use["part"])], state.viewWidth) + [""] + wrapToCells(FEATURE_USES_SAY[use["use"]], max(10, state.viewWidth - 1))
-    if row.get("feature"):
-        return [looked(row["label"], BOLD)] + factLines(featureFacts(row["feature"]), state.viewWidth)
+def featuresFocus(focusState, focusRow):
+    if focusRow.get("featureCommand"):
+        focusCommand = focusRow["featureCommand"]
+        return [looked("%s %s" % (focusCommand["what"].capitalize(), focusCommand["part"]), BOLD)] + factLines([
+            ("runs", "DistroAgentsTools.fn.sh " + " ".join(focusCommand["words"])),
+        ], focusState.viewWidth) + [""] + wrapToCells(FEATURE_RUNS[focusCommand["what"]], max(10, focusState.viewWidth - 1))
+    if focusRow.get("featureUse"):
+        focusUse = focusRow["featureUse"]
+        return [looked(focusRow["label"], BOLD)] + factLines([("model" if focusUse["use"] != "voice" else "part", focusUse["part"])], focusState.viewWidth) + [""] + wrapToCells(FEATURE_USES_SAY[focusUse["use"]], max(10, focusState.viewWidth - 1))
+    if focusRow.get("feature"):
+        focusHeld = focusRow["feature"]
+        return [looked(focusRow["label"], BOLD)] + factLines([("feature", focusHeld["feature"]), ("part", "" if focusHeld["part"] == "-" else focusHeld["part"]),
+                                                         ("state", FEATURE_STATE_WORDS.get(focusHeld["state"], focusHeld["state"]), BOLD if focusHeld["state"] == "installed" else (LEVEL_BAD if focusHeld["state"] == "broken" else DIM)),
+                                                         ("on disk", shortBytes(focusHeld["disk"])), ("in memory", ("about " + shortBytes(focusHeld["memory"])) if focusHeld["memory"] not in ("0", "-") else "-"),
+                                                         ("runs", {"yes": "yes", "no": "no"}.get(focusHeld["running"], "")),
+                                                         ("detail", unspaced(focusHeld["detail"]))], focusState.viewWidth)
     return None
 
-
-## ---- a command of a part: the plan first, the run when Run is pressed ----
 
 DIALOGS["feature-part"] = {"title": "Run", "feeds": "feature", "reads": ("full:{kind}",),
                            "controls": ({"name": "about", "kind": "text"},),
@@ -154,87 +127,73 @@ DIALOGS["feature-part"] = {"title": "Run", "feeds": "feature", "reads": ("full:{
 readingDialogs("feature-part")
 
 
-## The words of the plan read of a command, as READS would make them: what the dialog is waiting for.
-def featurePlanWords(state, command):
-    return readWords(READS[FEATURE_PLAN_READ], state, {"id": command["part"], "_operation": ["--manager-feature-part"] + command["words"][1:]}, False)
-
-
-## What `--manager-feature-part` printed without `--yes`, as the facts of a plan, in the words of a person: what is fetched and freed, the space and the memory, and whether
-## the plan is blocked and why. A `need` row is a package, a model or a file the work touches.
-def featurePlanLines(text):
-    facts, needs, blocked = [], [], ""
-    for printed in text.split("\n"):
-        fields = printed.split("\t")
-        if fields[0] == "plan" and len(fields) >= 11:
-            names = ("action", "feature", "part", "download", "reclaim", "free", "ramNeed", "ram", "blocked", "why")
-            held = dict(zip(names, fields[1:]))
-            facts = [("download", shortBytes(held["download"])), ("freed", shortBytes(held["reclaim"])), ("free space", shortBytes(held["free"])),
-                     ("memory it wants", shortBytes(held["ramNeed"])), ("memory of the host", shortBytes(held["ram"]))]
-            if held["blocked"] == "yes":
-                blocked = unspaced(held["why"]) or "the plan is blocked"
-        elif fields[0] == "need" and len(fields) >= 2:
-            needs.append(unspaced(fields[1]))
-    return facts, needs, blocked
-
-
 ## Enter on a command of a part, or on a feature or a part that is offered one: its dialog opens and asks for that command's plan.
-def askFeature(state, row):
-    command = (row.get("featureCommand") or row.get("offeredCommand")) if row else None
-    if command is None:
+def askFeature(askState, askRow):
+    askCommand = (askRow.get("featureCommand") or askRow.get("offeredCommand")) if askRow else None
+    if askCommand is None:
         return ""
-    state.answer = None
-    state.plans.pop(FEATURE_PLAN_READ, None)
-    state.forced.add(FEATURE_PLAN_READ)
-    openDialog(state, "feature-part", {"about": {"lines": [("runs", "%s %s of %s" % (command["what"], command["part"], command["feature"])), "The plan is being read; nothing is changed by reading it."]}},
-               {"command": command, "target": {"kind": "feature-part", "id": command["part"], "level": "", "read": ["--manager-feature-part"] + command["words"][1:]},
-                "plan": None, "viewKey": viewKeyOf(state)}, "%s %s" % (command["what"].capitalize(), command["part"]))
+    askState.answer = None
+    askState.plans.pop(FEATURE_PLAN_READ, None)
+    askState.forced.add(FEATURE_PLAN_READ)
+    openDialog(askState, "feature-part", {"about": {"lines": [("runs", "%s %s of %s" % (askCommand["what"], askCommand["part"], askCommand["feature"])), "The plan is being read; nothing is changed by reading it."]}},
+               {"command": askCommand, "target": {"kind": "feature-part", "id": askCommand["part"], "level": "", "read": ["--manager-feature-part"] + askCommand["words"][1:]},
+                "plan": None, "viewKey": viewKeyOf(askState)}, "%s %s" % (askCommand["what"].capitalize(), askCommand["part"]))
     return ""
 
 
 ## At every turn while the dialog is open: once the plan has answered, its facts stand in the dialog, or why it could not be made.
-def fillFeature(state, dialog):
-    about = dialog["about"]
-    if about["plan"] is not None:
+def fillFeature(fillState, fillDialog):
+    fillAbout = fillDialog["about"]
+    if fillAbout["plan"] is not None:
         return
-    plan = state.plans.get(FEATURE_PLAN_READ)
-    if plan is None or plan["words"] != featurePlanWords(state, about["command"]):
+    fillPlan = fillState.plans.get(FEATURE_PLAN_READ)
+    fillCommand = fillAbout["command"]
+    if fillPlan is None or fillPlan["words"] != readWords(READS[FEATURE_PLAN_READ], fillState, {"id": fillCommand["part"], "_operation": ["--manager-feature-part"] + fillCommand["words"][1:]}, False):
         return
-    state.plans.pop(FEATURE_PLAN_READ, None)
-    command = about["command"]
-    facts, needs, blocked = featurePlanLines(plan["rows"])
-    lines = [("runs", "%s %s of %s" % (command["what"], command["part"], command["feature"]))]
-    if not facts:
-        about["plan"] = {"blocked": plan["error"] or "the operation printed no plan"}
-        lines.append("No plan could be made: %s" % about["plan"]["blocked"])
+    fillState.plans.pop(FEATURE_PLAN_READ, None)
+    ## The facts of the plan printed without `--yes`: what is fetched and freed, space, memory, and whether it is blocked and why; a `need` row is what the work touches.
+    fillFacts, fillNeeds, fillBlocked = [], [], ""
+    for fillPrinted in fillPlan["rows"].split("\n"):
+        fillFields = fillPrinted.split("\t")
+        if fillFields[0] == "plan" and len(fillFields) >= 11:
+            fillHeld = dict(zip(("action", "feature", "part", "download", "reclaim", "free", "ramNeed", "ram", "blocked", "why"), fillFields[1:]))
+            fillFacts = [("download", shortBytes(fillHeld["download"])), ("freed", shortBytes(fillHeld["reclaim"])), ("free space", shortBytes(fillHeld["free"])),
+                     ("memory it wants", shortBytes(fillHeld["ramNeed"])), ("memory of the host", shortBytes(fillHeld["ram"]))]
+            if fillHeld["blocked"] == "yes":
+                fillBlocked = unspaced(fillHeld["why"]) or "the plan is blocked"
+        elif fillFields[0] == "need" and len(fillFields) >= 2:
+            fillNeeds.append(unspaced(fillFields[1]))
+    fillLines = [("runs", "%s %s of %s" % (fillCommand["what"], fillCommand["part"], fillCommand["feature"]))]
+    if not fillFacts:
+        fillAbout["plan"] = {"blocked": fillPlan["error"] or "the operation printed no plan"}
+        fillLines.append("No plan could be made: %s" % fillAbout["plan"]["blocked"])
     else:
-        about["plan"] = {"blocked": blocked}
-        lines.extend(facts)
-        if needs:
-            lines.append(("needs", ", ".join(needs)))
-        lines.append("Blocked: %s. Run does nothing." % blocked if blocked else "Run does it, in a window that follows what it writes. Cancel and Esc change nothing.")
-    dialogControl(dialog, "about")["lines"] = lines
+        fillAbout["plan"] = {"blocked": fillBlocked}
+        fillLines.extend(fillFacts)
+        if fillNeeds:
+            fillLines.append(("needs", ", ".join(fillNeeds)))
+        fillLines.append("Blocked: %s. Run does nothing." % fillBlocked if fillBlocked else "Run does it, in a window that follows what it writes. Cancel and Esc change nothing.")
+    dialogControl(fillDialog, "about")["lines"] = fillLines
 
 
 ## Run: only with a plan that was shown and is not blocked; the operation with `--yes` runs in the big output dialog, which follows what it writes.
-def submitFeature(state, dialog, button):
-    about = dialog["about"]
-    if about["plan"] is None:
+def submitFeature(submitState, submitDialog, submitButton):
+    submitAbout = submitDialog["about"]
+    if submitAbout["plan"] is None:
         return "the plan is being read: Run waits for it"
-    if about["plan"]["blocked"]:
-        return "the plan is blocked: %s" % about["plan"]["blocked"]
-    command = about["command"]
-    closeDialog(state)
-    runFollowed(state, "%s %s" % (command["what"].capitalize(), command["part"]), ["--manager-feature-part"] + command["words"][1:] + ["--yes"])
+    if submitAbout["plan"]["blocked"]:
+        return "the plan is blocked: %s" % submitAbout["plan"]["blocked"]
+    submitCommand = submitAbout["command"]
+    closeDialog(submitState)
+    runFollowed(submitState, "%s %s" % (submitCommand["what"].capitalize(), submitCommand["part"]), ["--manager-feature-part"] + submitCommand["words"][1:] + ["--yes"])
     return None
 
 
 DIALOG_HANDLERS["feature-part"] = submitFeature
 DIALOG_FILLS["feature-part"] = fillFeature
 ACTION_HANDLERS["feature"] = askFeature
-ACTION_FITS["feature"] = lambda state, row: bool(row and (row.get("featureCommand") or row.get("offeredCommand")))
+ACTION_FITS["feature"] = lambda fitFeatureState, fitFeatureRow: bool(fitFeatureRow and (fitFeatureRow.get("featureCommand") or fitFeatureRow.get("offeredCommand")))
 
-
-## ---- the uses of a part of the local AI: a prompt, a voice test, a preset ----
 
 DIALOGS["feature-ask"] = {"title": "Ask", "feeds": "featureuse", "first": "prompt",
                           "controls": ({"name": "about", "kind": "text"},
@@ -251,31 +210,31 @@ DIALOGS["feature-preset"] = {"title": "Make a local preset", "feeds": "featureus
 
 
 ## Enter on a use: its dialog, with what it does.
-def askFeatureUse(state, row):
-    use = row.get("featureUse") if row else None
-    if use is None:
+def askFeatureUse(askUseState, askUseRow):
+    askUseUse = askUseRow.get("featureUse") if askUseRow else None
+    if askUseUse is None:
         return ""
-    state.answer = None
-    openDialog(state, {"ask": "feature-ask", "voice": "feature-voice", "preset": "feature-preset"}[use["use"]],
-               {"about": {"lines": [("part", use["part"]), FEATURE_USES_SAY[use["use"]]]}}, {"use": use, "viewKey": viewKeyOf(state)}, row["label"])
+    askUseState.answer = None
+    openDialog(askUseState, {"ask": "feature-ask", "voice": "feature-voice", "preset": "feature-preset"}[askUseUse["use"]],
+               {"about": {"lines": [("part", askUseUse["part"]), FEATURE_USES_SAY[askUseUse["use"]]]}}, {"use": askUseUse, "viewKey": viewKeyOf(askUseState)}, askUseRow["label"])
     return ""
 
 
 ## Ask, Test or Make: the operation is asked once; a prompt goes on its standard input and never among its words.
-def submitFeatureUse(state, dialog, button):
-    about = dialog["about"]
-    use = about["use"]
-    if use["use"] == "ask":
-        askCall(state, "feature-use", use["model"], callWords("feature-ask", use["model"]), dialogValue(dialog, "prompt").rstrip("\n") + "\n", {"viewKey": about["viewKey"], "use": "ask", "model": use["model"]})
-    elif use["use"] == "voice":
-        name = dialogValue(dialog, "file").strip()
-        askCall(state, "feature-use", "stt", callWords("feature-stt") + ([name] if name else []), None, {"viewKey": about["viewKey"], "use": "voice", "model": use["model"]})
+def submitFeatureUse(submitUseState, submitUseDialog, submitUseButton):
+    submitUseAbout = submitUseDialog["about"]
+    submitUseUse = submitUseAbout["use"]
+    if submitUseUse["use"] == "ask":
+        askCall(submitUseState, "feature-use", submitUseUse["model"], callWords("feature-ask", submitUseUse["model"]), dialogValue(submitUseDialog, "prompt").rstrip("\n") + "\n", {"viewKey": submitUseAbout["viewKey"], "use": "ask", "model": submitUseUse["model"]})
+    elif submitUseUse["use"] == "voice":
+        submitUseName = dialogValue(submitUseDialog, "file").strip()
+        askCall(submitUseState, "feature-use", "stt", callWords("feature-stt") + ([submitUseName] if submitUseName else []), None, {"viewKey": submitUseAbout["viewKey"], "use": "voice", "model": submitUseUse["model"]})
     else:
-        name = dialogValue(dialog, "name").strip()
-        askCall(state, "feature-use", use["model"], callWords("feature-preset", use["model"]) + (["--name", name] if name else []), None,
-                {"viewKey": about["viewKey"], "use": "preset", "model": use["model"]})
-    state.notice = "%s asked of the tooling: %s" % (use["use"], use["model"])
-    state.noticeOf = None
+        submitUseName = dialogValue(submitUseDialog, "name").strip()
+        askCall(submitUseState, "feature-use", submitUseUse["model"], callWords("feature-preset", submitUseUse["model"]) + (["--name", submitUseName] if submitUseName else []), None,
+                {"viewKey": submitUseAbout["viewKey"], "use": "preset", "model": submitUseUse["model"]})
+    submitUseState.notice = "%s asked of the tooling: %s" % (submitUseUse["use"], submitUseUse["model"])
+    submitUseState.noticeOf = None
     return None
 
 
@@ -283,33 +242,29 @@ DIALOG_HANDLERS["feature-ask"] = submitFeatureUse
 DIALOG_HANDLERS["feature-voice"] = submitFeatureUse
 DIALOG_HANDLERS["feature-preset"] = submitFeatureUse
 ACTION_HANDLERS["featureuse"] = askFeatureUse
-ACTION_FITS["featureuse"] = lambda state, row: bool(row and row.get("featureUse"))
+ACTION_FITS["featureuse"] = lambda fitUseState, fitUseRow: bool(fitUseRow and fitUseRow.get("featureUse"))
 
 
-## What the operation printed of a use, for the left pane and one line of the bottom line: the reply of the model, the words of the voice file, or the row of the preset it made.
-def featureUseAnswer(text, about, width):
-    use = about.get("use", "")
-    said = [line for line in text.splitlines() if line.strip()]
-    if use == "preset":
-        for printed in said:
-            fields = printed.split("\t")
-            if fields[0] == "created" and len(fields) >= 3:
-                return "the preset", fieldLines([("preset", fields[1]), ("model", fields[2])], width), "made the preset %s from %s" % (fields[1], fields[2])
-        return "the preset", said, "the operation printed no row of a preset"
-    lines = []
-    for line in text.splitlines():
-        lines.extend(wrapToCells(line, max(10, width - 1)) if line.strip() else [""])
-    title = {"ask": "the answer of %s" % about.get("model", ""), "voice": "the voice test"}.get(use, "the use")
-    return title, lines or ["the operation printed nothing"], (said[0] if said else "the operation printed nothing")[:120]
+## What the operation printed of a use, for the left pane and the bottom line: the model's reply, the voice file's words, or the preset it made.
+def featureUseAnswer(answerText, answerAbout, answerWidth):
+    answerUse = answerAbout.get("use", "")
+    answerSaid = [answerLine for answerLine in answerText.splitlines() if answerLine.strip()]
+    if answerUse == "preset":
+        for answerPrinted in answerSaid:
+            answerFields = answerPrinted.split("\t")
+            if answerFields[0] == "created" and len(answerFields) >= 3:
+                return "the preset", fieldLines([("preset", answerFields[1]), ("model", answerFields[2])], answerWidth), "made the preset %s from %s" % (answerFields[1], answerFields[2])
+        return "the preset", answerSaid, "the operation printed no row of a preset"
+    answerLines = []
+    for answerLine in answerText.splitlines():
+        answerLines.extend(wrapToCells(answerLine, max(10, answerWidth - 1)) if answerLine.strip() else [""])
+    return {"ask": "the answer of %s" % answerAbout.get("model", ""), "voice": "the voice test"}.get(answerUse, "the use"), answerLines or ["the operation printed nothing"], (answerSaid[0] if answerSaid else "the operation printed nothing")[:120]
 
 
 ACTION_ANSWERS["feature-use"] = featureUseAnswer
 
 
-## ---- the form of a `local` preset: its model is chosen from the chat models installed here (sketch 13.4) ----
-
-## The model list is what `--manager-feature-list` prints: the parts that are installed and that the tooling says are chat models (`part=chat`). The preset is made by
-## `--manager-feature-preset <model> [--name <preset>]`, the same operation the use of a model on This Machine asks.
+## The model list: the installed parts `--manager-feature-list` says are chat models (`part=chat`); the preset is made by `--manager-feature-preset <model> [--name <preset>]`.
 FEATURE_MODELS_READ = "full:feature-models"
 DIALOGS["preset-local"] = {"title": "New local preset", "feeds": "featureuse", "reads": ("full:{kind}",), "first": "model",
                            "controls": ({"name": "about", "kind": "text"},
@@ -319,54 +274,48 @@ DIALOGS["preset-local"] = {"title": "New local preset", "feeds": "featureuse", "
 readingDialogs("preset-local")
 
 
-## The installed chat models of the list `--manager-feature-list` printed, in its order.
-def installedChatModels(text):
-    models = []
-    for printed in text.split("\n"):
-        fields = printed.split("\t")
-        if fields[0] != "part" or len(fields) <= len(FEATURE_FIELDS):
-            continue
-        held = dict(zip(FEATURE_FIELDS, fields[1:]))
-        if held["state"] == "installed" and featureDetail(held, "part") == "chat":
-            models.append(held["part"])
-    return models
-
-
-def openLocalPreset(state):
-    state.answer = None
-    state.plans.pop(FEATURE_MODELS_READ, None)
-    state.forced.add(FEATURE_MODELS_READ)
-    openDialog(state, "preset-local", {"about": {"lines": ["The chat models installed on this machine are being read."]},
+def openLocalPreset(openState):
+    openState.answer = None
+    openState.plans.pop(FEATURE_MODELS_READ, None)
+    openState.forced.add(FEATURE_MODELS_READ)
+    openDialog(openState, "preset-local", {"about": {"lines": ["The chat models installed on this machine are being read."]},
                                        "model": {"options": [("", "reading the installed models")], "value": ""}},
-               {"target": {"kind": "feature-models", "id": "models", "level": "", "read": ["--manager-feature-list"]}, "filled": False, "viewKey": viewKeyOf(state)}, "New local preset")
+               {"target": {"kind": "feature-models", "id": "models", "level": "", "read": ["--manager-feature-list"]}, "filled": False, "viewKey": viewKeyOf(openState)}, "New local preset")
     return ""
 
 
 ## At every turn while the dialog is open: once the list has come, the installed chat models stand in the select, none chosen, or why there are none.
-def fillLocalPreset(state, dialog):
-    about = dialog["about"]
-    if about["filled"]:
+def fillLocalPreset(fillPresetState, fillPresetDialog):
+    fillPresetAbout = fillPresetDialog["about"]
+    if fillPresetAbout["filled"]:
         return
-    plan = state.plans.get(FEATURE_MODELS_READ)
-    if plan is None or plan["words"] != readWords(READS[FEATURE_MODELS_READ], state, {"_operation": about["target"]["read"]}, False):
+    fillPresetPlan = fillPresetState.plans.get(FEATURE_MODELS_READ)
+    if fillPresetPlan is None or fillPresetPlan["words"] != readWords(READS[FEATURE_MODELS_READ], fillPresetState, {"_operation": fillPresetAbout["target"]["read"]}, False):
         return
-    state.plans.pop(FEATURE_MODELS_READ, None)
-    about["filled"] = True
-    models = installedChatModels(plan["rows"])
-    control = dialogControl(dialog, "model")
-    control["options"] = [SLOT_CHOOSE_FIRST] + [(one, one) for one in models]
-    control["value"], control["at"] = "", 0
-    dialogControl(dialog, "about")["lines"] = (["One of the chat models installed on this machine; the preset speaks to it through the `local` CLI service."] if models else
-                                               ["No chat model is installed: %s" % (plan["error"] or "install one in Optional Features first")])
+    fillPresetState.plans.pop(FEATURE_MODELS_READ, None)
+    fillPresetAbout["filled"] = True
+    fillPresetModels = []
+    for fillPresetPrinted in fillPresetPlan["rows"].split("\n"):
+        fillPresetFields = fillPresetPrinted.split("\t")
+        if fillPresetFields[0] != "part" or len(fillPresetFields) <= len(FEATURE_FIELDS):
+            continue
+        fillPresetHeld = dict(zip(FEATURE_FIELDS, fillPresetFields[1:]))
+        if fillPresetHeld["state"] == "installed" and featureDetail(fillPresetHeld, "part") == "chat":
+            fillPresetModels.append(fillPresetHeld["part"])
+    fillPresetControl = dialogControl(fillPresetDialog, "model")
+    fillPresetControl["options"] = [SLOT_CHOOSE_FIRST] + [(fillPresetOne, fillPresetOne) for fillPresetOne in fillPresetModels]
+    fillPresetControl["value"], fillPresetControl["at"] = "", 0
+    dialogControl(fillPresetDialog, "about")["lines"] = (["One of the chat models installed on this machine; the preset speaks to it through the `local` CLI service."] if fillPresetModels else
+                                               ["No chat model is installed: %s" % (fillPresetPlan["error"] or "install one in Optional Features first")])
 
 
-def submitLocalPreset(state, dialog, button):
-    model = dialogValue(dialog, "model")
-    name = dialogValue(dialog, "name").strip()
-    askCall(state, "feature-use", model, callWords("feature-preset", model) + (["--name", name] if name else []), None,
-            {"viewKey": dialog["about"]["viewKey"], "use": "preset", "model": model})
-    state.notice = "preset asked of the tooling: %s" % model
-    state.noticeOf = None
+def submitLocalPreset(submitPresetState, submitPresetDialog, submitPresetButton):
+    submitPresetModel = dialogValue(submitPresetDialog, "model")
+    submitPresetName = dialogValue(submitPresetDialog, "name").strip()
+    askCall(submitPresetState, "feature-use", submitPresetModel, callWords("feature-preset", submitPresetModel) + (["--name", submitPresetName] if submitPresetName else []), None,
+            {"viewKey": submitPresetDialog["about"]["viewKey"], "use": "preset", "model": submitPresetModel})
+    submitPresetState.notice = "preset asked of the tooling: %s" % submitPresetModel
+    submitPresetState.noticeOf = None
     return None
 
 
@@ -375,11 +324,7 @@ DIALOG_FILLS["preset-local"] = fillLocalPreset
 registerCliForm("local", "a local preset: one of the chat models installed on this machine", openLocalPreset)
 
 
-## ---- the agreed set of models: the plan first, one command ----
-
-## `--manager-feature-models [--profile <p>] [--all]` prints the plan without `--yes` (the `set`, `model` and `total` rows) and, with it, installs every part of the set that is not
-## there: the dialog reads the plan for the choices made, shows it, and runs the same operation with `--yes` in the output dialog only when the plan shown is for the choices that stand,
-## and is not blocked (`total ... blocked yes`).
+## `--manager-feature-models [--profile <p>] [--all]` prints the plan without `--yes` and installs the missing parts with it; the dialog runs it with `--yes` only for the choices whose plan was shown and is not blocked.
 FEATURE_SET_READ = "full:feature-set"
 FEATURE_SET_PROFILES = (("", "the profile of this host"), ("shared-cpu", "shared-cpu"), ("big-cpu", "big-cpu"), ("gpu", "gpu"))
 FEATURE_SET_ALL = ("all", "all the chat models of the list, in place of the one of the profile")
@@ -391,100 +336,83 @@ DIALOGS["feature-set"] = {"title": "Install the agreed set", "feeds": "featurese
 readingDialogs("feature-set")
 
 
-## The words of the operation for a choice of the profile ("" for the host's own) and of all the chat models.
-def featureSetWords(profile, everything):
-    return ["--manager-feature-models"] + (["--profile", profile] if profile else []) + (["--all"] if everything else [])
-
-
-## What `--manager-feature-models` printed without `--yes`, as lines for the dialog and whether it is blocked: the set and its profile, each part with its state and what it fetches,
-## and the total to fetch against the free space.
-def featureSetLines(text):
-    lines, blocked, seen = [], False, False
-    for printed in text.split("\n"):
-        fields = printed.split("\t")
-        if fields[0] == "set" and len(fields) >= 4:
-            lines.append(("set", "%s parts, by %s" % (fields[2], "the profile %s" % fields[1] if fields[3] == "profile" else "all the chat models")))
-        elif fields[0] == "model" and len(fields) >= 7:
-            lines.append((fields[3], "%s, %s, %s%s" % (fields[2], featureStateWords(fields[4]), shortBytes(fields[5]) if fields[5] != "-" else "size not said", " (default)" if fields[6] == "yes" else "")))
-        elif fields[0] == "total" and len(fields) >= 4:
-            seen = True
-            blocked = fields[3] == "yes"
-            lines.append(("to fetch", shortBytes(fields[1])))
-            lines.append(("free space", shortBytes(fields[2])))
-            lines.append(("blocked", "yes: it does not fit, nothing can be installed" if blocked else "no"))
-    return lines, blocked, seen
-
-
 ## Opens the dialog on the host's own profile, and asks for the plan of that choice.
-def askFeatureSet(state, row):
-    state.answer = None
-    words = featureSetWords("", False)
-    state.plans.pop(FEATURE_SET_READ, None)
-    state.forced.add(FEATURE_SET_READ)
-    openDialog(state, "feature-set", {"about": {"lines": ["The plan is being read; nothing is installed by reading it."]},
+def askFeatureSet(askSetState, askSetRow):
+    askSetState.answer = None
+    askSetState.plans.pop(FEATURE_SET_READ, None)
+    askSetState.forced.add(FEATURE_SET_READ)
+    openDialog(askSetState, "feature-set", {"about": {"lines": ["The plan is being read; nothing is installed by reading it."]},
                                       "profile": {"options": list(FEATURE_SET_PROFILES), "value": ""}, "all": {"options": [FEATURE_SET_ALL]}},
-               {"target": {"kind": "feature-set", "id": "set", "level": "", "read": words}, "plan": None, "asked": ("", False), "viewKey": viewKeyOf(state)}, "Install the agreed set")
+               {"target": {"kind": "feature-set", "id": "set", "level": "", "read": ["--manager-feature-models"]}, "plan": None, "asked": ("", False), "viewKey": viewKeyOf(askSetState)}, "Install the agreed set")
     return ""
 
 
 ## At every turn while the dialog is open: once the plan for the choice asked has answered, it stands in the dialog, or why it could not be made.
-def fillFeatureSet(state, dialog):
-    about = dialog["about"]
-    if about["plan"] is not None:
+def fillFeatureSet(fillSetState, fillSetDialog):
+    fillSetAbout = fillSetDialog["about"]
+    if fillSetAbout["plan"] is not None:
         return
-    plan = state.plans.get(FEATURE_SET_READ)
-    if plan is None or plan["words"] != readWords(READS[FEATURE_SET_READ], state, {"_operation": about["target"]["read"]}, False):
+    fillSetPlan = fillSetState.plans.get(FEATURE_SET_READ)
+    if fillSetPlan is None or fillSetPlan["words"] != readWords(READS[FEATURE_SET_READ], fillSetState, {"_operation": fillSetAbout["target"]["read"]}, False):
         return
-    state.plans.pop(FEATURE_SET_READ, None)
-    lines, blocked, seen = featureSetLines(plan["rows"])
-    if not seen:
-        about["plan"] = {"blocked": True, "choice": about["asked"]}
-        lines = ["No plan could be made: %s" % (plan["error"] or "the operation printed no total")]
+    fillSetState.plans.pop(FEATURE_SET_READ, None)
+    ## The plan printed without `--yes` as dialog lines: the set and its profile, each part with its state and fetch, and the total against the free space.
+    fillSetLines, fillSetBlocked, fillSetSeen = [], False, False
+    for fillSetPrinted in fillSetPlan["rows"].split("\n"):
+        fillSetFields = fillSetPrinted.split("\t")
+        if fillSetFields[0] == "set" and len(fillSetFields) >= 4:
+            fillSetLines.append(("set", "%s parts, by %s" % (fillSetFields[2], "the profile %s" % fillSetFields[1] if fillSetFields[3] == "profile" else "all the chat models")))
+        elif fillSetFields[0] == "model" and len(fillSetFields) >= 7:
+            fillSetLines.append((fillSetFields[3], "%s, %s, %s%s" % (fillSetFields[2], FEATURE_STATE_WORDS.get(fillSetFields[4], fillSetFields[4]), shortBytes(fillSetFields[5]) if fillSetFields[5] != "-" else "size not said", " (default)" if fillSetFields[6] == "yes" else "")))
+        elif fillSetFields[0] == "total" and len(fillSetFields) >= 4:
+            fillSetSeen = True
+            fillSetBlocked = fillSetFields[3] == "yes"
+            fillSetLines.append(("to fetch", shortBytes(fillSetFields[1])))
+            fillSetLines.append(("free space", shortBytes(fillSetFields[2])))
+            fillSetLines.append(("blocked", "yes: it does not fit, nothing can be installed" if fillSetBlocked else "no"))
+    if not fillSetSeen:
+        fillSetAbout["plan"] = {"blocked": True, "choice": fillSetAbout["asked"]}
+        fillSetLines = ["No plan could be made: %s" % (fillSetPlan["error"] or "the operation printed no total")]
     else:
-        about["plan"] = {"blocked": blocked, "choice": about["asked"]}
-        if plan["error"] and blocked:
-            lines.append("the operation says: %s" % plan["error"])
-        lines.append("Install runs it, in a window that follows what it writes. Show the plan asks again for other choices." if not blocked else "Blocked: Install does nothing.")
-    dialogControl(dialog, "about")["lines"] = lines
+        fillSetAbout["plan"] = {"blocked": fillSetBlocked, "choice": fillSetAbout["asked"]}
+        if fillSetPlan["error"] and fillSetBlocked:
+            fillSetLines.append("the operation says: %s" % fillSetPlan["error"])
+        fillSetLines.append("Install runs it, in a window that follows what it writes. Show the plan asks again for other choices." if not fillSetBlocked else "Blocked: Install does nothing.")
+    dialogControl(fillSetDialog, "about")["lines"] = fillSetLines
 
 
 ## Show the plan asks again for the choices that stand; Install runs the plan shown, only if it is for those choices and is not blocked.
-def submitFeatureSet(state, dialog, button):
-    about = dialog["about"]
-    choice = (dialogValue(dialog, "profile"), "all" in dialogValue(dialog, "all"))
-    if button == "plan":
-        about["target"]["read"] = featureSetWords(*choice)
-        about["plan"], about["asked"] = None, choice
-        state.plans.pop(FEATURE_SET_READ, None)
-        state.forced.add(FEATURE_SET_READ)
-        dialogControl(dialog, "about")["lines"] = ["The plan is being read; nothing is installed by reading it."]
+def submitFeatureSet(submitSetState, submitSetDialog, submitSetButton):
+    submitSetAbout = submitSetDialog["about"]
+    submitSetChoice = (dialogValue(submitSetDialog, "profile"), "all" in dialogValue(submitSetDialog, "all"))
+    if submitSetButton == "plan":
+        submitSetAbout["target"]["read"] = ["--manager-feature-models"] + (["--profile", submitSetChoice[0]] if submitSetChoice[0] else []) + (["--all"] if submitSetChoice[1] else [])
+        submitSetAbout["plan"], submitSetAbout["asked"] = None, submitSetChoice
+        submitSetState.plans.pop(FEATURE_SET_READ, None)
+        submitSetState.forced.add(FEATURE_SET_READ)
+        dialogControl(submitSetDialog, "about")["lines"] = ["The plan is being read; nothing is installed by reading it."]
         return "the plan for these choices is being read"
-    if about["plan"] is None:
+    if submitSetAbout["plan"] is None:
         return "the plan is being read: Install waits for it"
-    if about["plan"]["choice"] != choice:
+    if submitSetAbout["plan"]["choice"] != submitSetChoice:
         return "the plan shown is for other choices: press Show the plan"
-    if about["plan"]["blocked"]:
+    if submitSetAbout["plan"]["blocked"]:
         return "the plan is blocked: nothing can be installed"
-    closeDialog(state)
-    runFollowed(state, "Install the agreed set", featureSetWords(*choice) + ["--yes"])
+    closeDialog(submitSetState)
+    runFollowed(submitSetState, "Install the agreed set", ["--manager-feature-models"] + (["--profile", submitSetChoice[0]] if submitSetChoice[0] else []) + (["--all"] if submitSetChoice[1] else []) + ["--yes"])
     return None
 
 
 DIALOG_HANDLERS["feature-set"] = submitFeatureSet
 DIALOG_FILLS["feature-set"] = fillFeatureSet
 ACTION_HANDLERS["featureset"] = askFeatureSet
-ACTION_FITS["featureset"] = lambda state, row: row is not None
+ACTION_FITS["featureset"] = lambda fitSetState, fitSetRow: fitSetRow is not None
 
-
-## ---- the plugins ----
 
 registerPlugin({
     "name": "features",
     "apps": ("agents", "local"),
-    ## A root of its own, in the setup group: a user looking for an install finds it without being told where it is.
-    ## It stood under `Configuration -> Installed Subsystems`, three levels down, where the owner found no way to
-    ## install or uninstall a feature at all. What a plugin's declarations say is below its root, so moving it is
-    ## this one word and nothing else.
+    ## A root of its own, in the setup group, so a user looking for an install finds it; what a plugin's declarations say is below its root.
     "root": {"id": "features", "label": "Optional Features", "go": "Optional ~F~eatures", "group": "setup"},
     "focus": {"features": "featuresFocus"},
     "summaries": {"features": {"lines": "featuresSummary"}},

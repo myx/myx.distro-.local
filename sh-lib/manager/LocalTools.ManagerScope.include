@@ -2,52 +2,20 @@
 # ^^^ for syntax checking in the editor only
 
 ##
-## LocalTools.ManagerScope.include -- the --manager-scope-* operations (F11.7 of the refactorings epic): `Scope Settings`, moved whole from myx.distro-agents
-## (sh-lib/manager/AgentsTools.ManagerScope.include) to `.local`, which installs the rest. Every --config item of every installed subsystem is a SOURCE of settings,
-## one file of KEY=VALUE lines read and written by the one setting reader (LocalTools.Config.include, as --system-config-option, --custom-config-option,
-## --remote-config-option and --agents-config-option), and each source is a scope the console lists, shows, edits and takes keys out of. Sourced from the `--manager-scope-*)`
-## arm of the dispatcher of any console of the family, each of which says in `managerConsoleScopeList` the plain list file in which it REGISTERS what it adds; who may call was
-## asked where the family is dispatched.
-##
-## THE SCOPES, by the id the other operations take: `common:workspace` (the workspace's own settings, for everybody), `common:user-<account>` (the settings of the one who runs
-## the call in this workspace) and `remote:<id>` (a profile of the remote tools, where that subsystem is installed) are `.local`'s own; any other `<subsystem>:<name>` is a
-## subsystem's, registered. A scope is shown if its file is there. The two common scopes are one each and stay; a scope of any other kind is one of many and may be deleted.
-##
-## WHAT A CONSOLE REGISTERS, in its list file, TAB-separated, `#` lines and blank lines left alone; the function of each is defined in <include>, a file under myx/ of the origin:
-##   source <subsystem> <reader of the sources> <how it reads and writes> <include>
-##       a subsystem whose scopes are listed: the first function prints its scopes as AgentsToolsManagerScopeSources did, `<id> <subsystem label> <name> <file> <deletable>`; the
-##       second is called as `<function> read|write <arguments of the setting reader>...` with scopeName set, a write taking the value on the standard input.
-##   unlisted <glob of an id> <function> <include>
-##       a scope that is not listed because it holds no file yet (a member of the team, for its tiers): the function is called with the id and prints its scope line, or nothing.
-##   known <glob of an id> <function> <include>
-##       the keys the console knows of a scope that the file may not hold, with the kind of each: called with the name of the scope, it prints a line a key,
-##       `<key> <TAB> <kind> <TAB> <takes> <TAB> <description>`; the kind is `choice`, `number`, `text`, `tier` or `locked`, which the scope may not set and says why in the next field.
-##   guard <glob of an id> <function> <include>
-##       what keeps a scope from being deleted: called with the name of the scope, it prints who uses it, and nothing where nobody does.
-##   secret <function that says a key is a credential> <function that shows a credential> <function that masks a password in a URL> <include>
-##       how a value is printed: a credential in its one form, a password inside a URL masked alone.
-##   create <glob of an id> <function> <include>
-##       a scope that is made: called with the name of the scope, it makes it (an empty one, to hold the variables that are added to it) and ends 0.
-##   describe <function> <include>
-##       the catalogue of a key's text: called with the key, it prints `<scope>|<placeholder>|<secret>|<how to obtain>`, or nothing.
-## A console that registers none of a kind shows its scopes with none of it; a function the list names that is none is refused, naming it.
-##
-## EVERY WRITE GOES THROUGH THE SETTING READER, and for a subsystem through the function it registered (for the agents, the dispatcher's own operation, so the write checks of a
-## preset and of the tiers are asked as they are for any other writer). A VALUE NEVER TRAVELS IN ARGV: --manager-scope-set takes it on the standard input. A value is printed in one
-## form only, that of a credential where its key is one, a password inside a URL masked alone: nothing else of a secret is printed here, a refusal included.
-## --manager-scope-reveal is the one operation that prints a value whole, and it is asked only for a key that is set, by the key's name, when the console's form is told to reveal it:
-## the mask is no security boundary, since a shell read shows the value.
+## LocalTools.ManagerScope.include -- the --manager-scope-* operations (`Scope Settings`): every --config item of every installed subsystem is a source of settings, one file of KEY=VALUE lines read and written by the one setting reader (LocalTools.Config.include).
+## Sourced from the `--manager-scope-*)` arm of the dispatcher of a console of the family; a console lists in `managerConsoleScopeList` what it registers: `source`, `unlisted`, `known`, `guard`, `create`, `secret` and `describe` lines, TAB-separated, each with the include of its function.
+## Every write goes through the setting reader, and for a subsystem through the function it registered; a value never travels in argv and is printed in one form only, a credential masked; --manager-scope-reveal alone prints a value whole.
 ##
 
-## What the console registered, of one kind: its lines after the kind, TAB-separated, from the list file the arm of the dispatcher named.
+## What the console registered of one kind: its lines after the kind, TAB-separated, from the list file the dispatcher arm named.
 LocalToolsManagerScopeRegistered(){ ## kind
 	[ -n "${managerConsoleScopeList:-}" ] && [ -f "$managerConsoleScopeList" ] || return 0
-	LC_ALL=C awk -F'\t' -v kind="$1" '$1 == kind && NF >= 3 { print ; }' "$managerConsoleScopeList"
+	LC_ALL=C awk -F'\t' -v recordKind="$1" '$1 == recordKind && NF >= 3 { print ; }' "$managerConsoleScopeList"
 }
 
-## A function the console registered, brought in: its include sourced and the function checked. rc 1, said, for one that is none.
+## A function the console registered, brought in: its include sourced and the function checked; rc 1, said, for one that is none.
 LocalToolsManagerScopeHookReady(){ ## function, include (`-` for none)
-	[ "${2:--}" = "-" ] || . "$MDLT_ORIGIN/myx/$2"
+	type "$1" > /dev/null 2>&1 || [ "${2:--}" = "-" ] || . "$MDLT_ORIGIN/myx/$2"
 	if ! type "$1" > /dev/null 2>&1 ; then
 		echo "⛔ ERROR: $MDSC_CMD: the function $1 that this console registered for the scope settings is not defined${2:+ in $2} -- nothing is shown" >&2
 		return 1
@@ -55,36 +23,23 @@ LocalToolsManagerScopeHookReady(){ ## function, include (`-` for none)
 	return 0
 }
 
-## The function the console registered of one kind for an id (the first line whose glob the id matches), into scopeHook; scopeHook is empty where there is none.
-LocalToolsManagerScopeHook(){ ## kind, id
+## The function the console registered of one kind for an id (the first line whose glob the id matches), into the variable named by the third argument, empty where there is none; it runs in the caller's shell because it sources the include.
+LocalToolsManagerScopeHook(){ ## kind, id, name of the variable
 	local hookKind hookGlob hookFunction hookInclude
-	scopeHook=""
+	printf -v "$3" '%s' ""
 	while IFS=$'\t' read -r hookKind hookGlob hookFunction hookInclude ; do
 		[ -n "$hookGlob" ] || continue
 		case "$2" in $hookGlob) ;; *) continue ;; esac
 		LocalToolsManagerScopeHookReady "$hookFunction" "$hookInclude" || return 1
-		scopeHook="$hookFunction"
+		printf -v "$3" '%s' "$hookFunction"
 		return 0
 	done <<< "$( LocalToolsManagerScopeRegistered "$1" )"
 	return 0
 }
 
-## The account the call runs as, and the files of the common scopes.
-LocalToolsManagerScopeAccount(){
-	id -un 2> /dev/null || :
-}
-
-## A word a source's name may be: not empty, no slash, no blank, no `=` and no `:`, not led by a dot or a hyphen.
-LocalToolsManagerScopeNameOk(){ ## name
-	case "$1" in ''|.*|-*|*/*|*[[:space:]]*|*=*|*:*) return 1 ;; esac
-	return 0
-}
-
-## The scopes, one a line: `<id> <TAB> <subsystem> <TAB> <name> <TAB> <file> <TAB> <deletable>`, in the order the console lists them: the common ones, the remote ones, then
-## those of each subsystem the console registered, in the order it did.
+## The scopes, one a line, `<id> TAB <subsystem> TAB <name> TAB <file> TAB <deletable>`: the common ones, the remote ones, then those of each registered subsystem.
 LocalToolsManagerScopeSources(){
-	local sourceAccount sourceFile sourceName sourceKind sourceId sourceLabel sourceReader sourceCall sourceInclude
-	sourceAccount="$( LocalToolsManagerScopeAccount )"
+	local sourceAccount="$( id -un 2> /dev/null || : )" sourceFile sourceName sourceKind sourceId sourceLabel sourceReader sourceCall sourceInclude
 	[ ! -f "${MMDAPP%/}/.local/MDLT.settings.env" ] || printf 'common:workspace\tCommon\tworkspace\t%s\tno\n' "${MMDAPP%/}/.local/MDLT.settings.env"
 	if [ -n "$sourceAccount" ] && [ -f "${MMDAPP%/}/.local/home/$sourceAccount/MDLT.settings.env" ] ; then
 		printf 'common:user-%s\tCommon\tuser-%s\t%s\tno\n' "$sourceAccount" "$sourceAccount" "${MMDAPP%/}/.local/home/$sourceAccount/MDLT.settings.env"
@@ -93,7 +48,7 @@ LocalToolsManagerScopeSources(){
 		for sourceFile in "${MMDAPP%/}/remote/static"/*.remote.env ; do
 			[ -f "$sourceFile" ] || continue
 			sourceName="${sourceFile##*/}" ; sourceName="${sourceName%.remote.env}"
-			LocalToolsManagerScopeNameOk "$sourceName" || continue
+			case "$sourceName" in ''|.*|-*|*/*|*[[:space:]]*|*=*|*:*) continue ;; esac
 			printf 'remote:%s\tRemote\t%s\t%s\tyes\n' "$sourceName" "$sourceName" "$sourceFile"
 		done
 	fi
@@ -105,24 +60,20 @@ LocalToolsManagerScopeSources(){
 	return 0
 }
 
-## One scope by its id, into scopeId, scopeSubsystem, scopeName, scopeFile and scopeDeletable. rc 1, with the reason, for an id
-## that names none of the scopes listed: the refusal repeats nothing of what was given.
+## The line of one scope by its id, as the sources print it; rc 1, with a reason repeating nothing of what was given, for an id that names none of the scopes listed.
 LocalToolsManagerScopeFind(){ ## operation, id
-	local findLine findId findRest findLineText
-	scopeId="" ; scopeSubsystem="" ; scopeName="" ; scopeFile="" ; scopeDeletable=""
+	local findId findRest findHook findLineText
 	while IFS=$'\t' read -r findId findRest ; do
 		[ "$findId" = "$2" ] || continue
-		IFS=$'\t' read -r scopeSubsystem scopeName scopeFile scopeDeletable <<< "$findRest"
-		scopeId="$findId"
+		printf '%s\t%s\n' "$findId" "$findRest"
 		return 0
 	done <<< "$( LocalToolsManagerScopeSources )"
-	## A scope that holds no file yet, which the console registered as one all the same (for the agents, a member of the team, for its tiers): it is not listed, and the first key written makes its file.
-	LocalToolsManagerScopeHook unlisted "$2" || return 1
-	if [ -n "$scopeHook" ] ; then
-		findLineText="$( "$scopeHook" "$2" )"
+	## A scope with no file yet, which the console registered as one all the same (an agents team member, for its tiers): not listed, and its first key written makes the file.
+	LocalToolsManagerScopeHook unlisted "$2" findHook || return 1
+	if [ -n "$findHook" ] ; then
+		findLineText="$( "$findHook" "$2" )"
 		if [ -n "$findLineText" ] ; then
-			IFS=$'\t' read -r findId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$findLineText"
-			scopeId="$findId"
+			printf '%s\n' "$findLineText"
 			return 0
 		fi
 	fi
@@ -130,19 +81,16 @@ LocalToolsManagerScopeFind(){ ## operation, id
 	return 1
 }
 
-## The reader's operation on a scope, whatever its subsystem: `read` or `write`, then `<config operation> <arguments>...`, the value of a
-## write on the standard input. A READ is the sibling package's reader itself, so what a scope's file holds is what is read; a subsystem's scope is read and written by the
-## function it registered (for the agents, a write through the dispatcher, whose write checks it must pass).
+## The reader's operation on a scope: `read` or `write`, then `<config operation> <arguments>...`, the value of a write on the standard input; a subsystem's scope goes through the function it registered.
 LocalToolsManagerScopeCall(){ ## `read` or `write`, then the reader's arguments after the scope: --select KEY, --upsert-from-stdin KEY, --delete KEY ...
-	local callHow="$1" callKind callId callReader callCall callInclude callLine ; shift
+	local callHow="$1" callKind callId callReader callCall callInclude ; shift
 	case "$scopeId" in
 		remote:*) ( set -- --remote-config-option "$scopeName" "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
 		common:workspace) ( set -- --system-config-option "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
-		common:user-*) ( USER="$( LocalToolsManagerScopeAccount )" ; set -- --custom-config-option "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
+		common:user-*) ( USER="$( id -un 2> /dev/null || : )" ; set -- --custom-config-option "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
 		*)
 			## the line of the subsystem is read first: a loop over it would take the standard input a write carries
-			callLine="$( LocalToolsManagerScopeRegistered source | LC_ALL=C awk -F'\t' -v id="${scopeId%%:*}" '$2 == id { print ; exit ; }' )"
-			IFS=$'\t' read -r callKind callId callReader callCall callInclude <<< "$callLine"
+			IFS=$'\t' read -r callKind callId callReader callCall callInclude <<< "$( LocalToolsManagerScopeRegistered source | LC_ALL=C awk -F'\t' -v subsystemId="${scopeId%%:*}" '$2 == subsystemId && ! lineFound { print ; lineFound = 1 ; }' )"
 			[ -n "${callCall:-}" ] || return 1
 			LocalToolsManagerScopeHookReady "$callCall" "$callInclude" || return 1
 			"$callCall" "$callHow" "$@"
@@ -151,16 +99,13 @@ LocalToolsManagerScopeCall(){ ## `read` or `write`, then the reader's arguments 
 	esac
 }
 
-## The names of the keys a scope's file holds, each once, in the order of the file: names only, read from the text left of the `=`,
-## and only a name of a setting (a letter or `_` first, then letters, digits and `_`). A comment, a blank and a line of any other
-## shape are no key.
+## The names of the keys a scope's file holds, each once, in file order: the text left of the `=`, a setting's name only (a letter or `_`, then letters, digits and `_`).
 LocalToolsManagerScopeKeyNames(){ ## file
 	[ -f "$1" ] && [ -r "$1" ] || return 0
-	LC_ALL=C awk 'index( $0, "=" ) > 1 { name = substr( $0, 1, index( $0, "=" ) - 1 ) ; if ( name ~ /^[A-Za-z_][A-Za-z0-9_]*$/ && !( name in seen ) ) { seen[ name ] = 1 ; print name ; } ; }' "$1"
+	LC_ALL=C awk 'index( $0, "=" ) > 1 { keyName = substr( $0, 1, index( $0, "=" ) - 1 ) ; if ( keyName ~ /^[A-Za-z_][A-Za-z0-9_]*$/ && !( keyName in seenKey ) ) { seenKey[ keyName ] = 1 ; print keyName ; } ; }' "$1"
 }
 
-## Whether a key is a credential, and a value as it is printed: a credential in its one form (what the console registered as `secret`), a password inside a URL masked alone, any
-## other value as it is. One field: its whitespace reads `_`, as in a registry.
+## Whether a key is a credential, and a value as it is printed: a credential in its one form, a password inside a URL masked alone, any other value as it is, whitespace read `_`.
 LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a credential
 	local secretKind secretCheck secretShow secretUrl secretInclude
 	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
@@ -170,13 +115,12 @@ LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a
 }
 
 LocalToolsManagerScopeShown(){ ## key, value
-	local shownText secretKind secretCheck secretShow secretUrl secretInclude
-	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
-	shownText="$2"
-	if [ -n "${secretCheck:-}" ] && LocalToolsManagerScopeHookReady "$secretCheck" "$secretInclude" && LocalToolsManagerScopeHookReady "$secretShow" "$secretInclude" && LocalToolsManagerScopeHookReady "$secretUrl" "$secretInclude" ; then
-		if "$secretCheck" "$1" ; then
-			shownText="$( "$secretShow" "$2" )"
-		elif ! shownText="$( "$secretUrl" "$2" )" ; then
+	local shownText="$2" shownKind shownCheck shownShow shownUrl shownInclude
+	read -r shownKind shownCheck shownShow shownUrl shownInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
+	if [ -n "${shownCheck:-}" ] && LocalToolsManagerScopeHookReady "$shownCheck" "$shownInclude" && LocalToolsManagerScopeHookReady "$shownShow" "$shownInclude" && LocalToolsManagerScopeHookReady "$shownUrl" "$shownInclude" ; then
+		if "$shownCheck" "$1" ; then
+			shownText="$( "$shownShow" "$2" )"
+		elif ! shownText="$( "$shownUrl" "$2" )" ; then
 			shownText="$2"
 		fi
 	fi
@@ -184,53 +128,9 @@ LocalToolsManagerScopeShown(){ ## key, value
 	printf '%s' "${shownText:--}"
 }
 
-## The `key` row of one key of the scope found: its name, its state (`set`, `secret-set` for a credential, `missing` where its line
-## holds nothing after the `=`), its value as it is printed, its type (`credential` or `setting`, as the plugin's own enumeration says,
-## what the console registered as secret) and its description, which is the catalogue of the owner setup's text for a key it describes
-## (the registered catalogue) and `-` for any other. A description is plain words: it never holds a value.
-LocalToolsManagerScopeKeyRow(){ ## key
-	local rowValue rowType="setting" rowSpec rowScope rowHolder rowSecret rowHow="" rowState
-	rowValue="$( LocalToolsManagerScopeCall read --select "$1" 2> /dev/null < /dev/null )" || :
-	! LocalToolsManagerScopeSecretKey "$1" || rowType="credential"
-	LocalToolsManagerScopeHook describe "$scopeId" || :
-	rowSpec=""
-	[ -z "$scopeHook" ] || rowSpec="$( "$scopeHook" "$1" 2> /dev/null )" || :
-	[ -z "$rowSpec" ] || IFS='|' read -r rowScope rowHolder rowSecret rowHow <<< "$rowSpec"
-	rowHow="${rowHow//[[:space:]]/_}"
-	if [ -z "$rowValue" ] ; then
-		rowState="missing" ; rowValue="-"
-	elif [ "$rowType" = "credential" ] ; then
-		rowState="secret-set" ; rowValue="$( LocalToolsManagerScopeShown "$1" "$rowValue" )"
-	else
-		rowState="set" ; rowValue="$( LocalToolsManagerScopeShown "$1" "$rowValue" )"
-	fi
-	## what the console knows the key takes (LocalToolsManagerScopeKnown): its kind and what it takes
-	local rowKind="-" rowTakes="-" rowKnown="" rowKnownKey rowKnownDescription
-	if [ -n "${scopeKnown:-}" ] ; then
-		rowKnown="$( printf '%s\n' "$scopeKnown" | LC_ALL=C awk -F'\t' -v key="$1" '$1 == key { print ; exit ; }' )"
-		IFS=$'\t' read -r rowKnownKey rowKind rowTakes rowKnownDescription <<< "$rowKnown"
-		[ "$rowHow" != "-" ] && [ -n "$rowHow" ] || rowHow="${rowKnownDescription:--}"
-		rowKind="${rowKind:--}" ; rowTakes="${rowTakes:--}"
-	fi
-	printf 'key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$rowState" "$rowValue" "$rowType" "${rowHow:--}" "$rowKind" "$rowTakes"
-}
-
-## The `key` rows of the keys the console knows of a scope that its file does not hold: a variable that holds nothing, to be set from here.
-LocalToolsManagerScopeMissingRows(){ ## the keys the file holds, one a line
-	local missingLine missingKey missingKind missingTakes missingDescription missingType
-	while IFS=$'\t' read -r missingKey missingKind missingTakes missingDescription ; do
-		[ -n "$missingKey" ] || continue
-		printf '%s\n' "$1" | LC_ALL=C grep -q -x -F -- "$missingKey" && continue
-		missingType="setting" ; ! LocalToolsManagerScopeSecretKey "$missingKey" || missingType="credential"
-		printf 'key\t%s\tmissing\t-\t%s\t%s\t%s\t%s\n' "$missingKey" "$missingType" "${missingDescription:--}" "$missingKind" "${missingTakes:--}"
-	done <<< "$scopeKnown"
-}
-
-## The `scope` row of the scope found: its id, its label as the console shows a folder (`Agents: client-example`), how many keys it
-## holds, whether it may be cleared and whether it may be deleted, and its file.
+## The `scope` row of the scope found: id, label as the console shows a folder, key count, whether it may be cleared, whether it may be deleted, and its file.
 LocalToolsManagerScopeRow(){
-	local rowCount rowText
-	rowCount=0
+	local rowCount=0 rowText
 	while IFS= read -r rowText ; do
 		[ -n "$rowText" ] || continue
 		rowCount=$(( rowCount + 1 ))
@@ -239,12 +139,7 @@ LocalToolsManagerScopeRow(){
 		"$rowCount" "$( [ "$rowCount" -gt 0 ] && echo yes || echo no )" "$scopeDeletable" "${scopeFile//[[:space:]]/_}"
 }
 
-## The keys of one scope that no declaration gives a default, one a line: the keys are the standard input. A declaration
-## is a row of an installed package's settings-rows.list, whose form is subject|group|key|kind|places|default|takes and
-## whose sixth and seventh fields may both be empty, or a `settings` line of the agents console's own settings digest,
-## which is where myx.distro-agents declares its seven. A line of the configuration is no declaration: it is deployed,
-## and a reset never takes one out. The files are read first, and the digest, a child program of about a second, only
-## where a key is none of them.
+## The keys of one scope (standard input, one a line) that no declaration gives a default: a row of an installed package's settings-rows.list, or a `settings` line of the agents console's digest, read only where no file declares the key.
 LocalToolsManagerScopeUndeclaredKeys(){
 	local undeclaredKey undeclaredFileKeys undeclaredAgentKeys undeclaredTools undeclaredRest=""
 	undeclaredFileKeys=" $( LocalToolsManagerScopeFileDeclaredKeys | LC_ALL=C tr '\n' ' ' ) "
@@ -265,14 +160,7 @@ LocalToolsManagerScopeUndeclaredKeys(){
 	return 0
 }
 
-## The keys the installed packages declare in their own sh-lib/config, one a line. A row is read by the form its own file
-## names, never by a count written here: the line beginning `## Form:` gives that file's fields and their order, and a row
-## is a declaration when it splits into exactly that many fields and the field the form calls `key` is not empty. The count
-## is awk's, because a trailing empty field is a field: `subject|group|key|kind|places|default|takes.` names seven, and a
-## row ending in a pipe carries seven whether or not `takes` holds a value. The sixth field is the declared default and it
-## may be empty, which declares the empty default. A row of another count declares nothing, and says so with its file, its
-## line and both counts. A file naming no form line declares nothing, and one line names that file, however many rows it
-## holds.
+## The keys the installed packages declare in their sh-lib/config, one a line: a row is read by the form its own `## Form:` line names, and declares nothing, said with its file and line, where its field count differs or the file names no form.
 LocalToolsManagerScopeFileDeclaredKeys(){
 	local declaredPackage declaredFile
 	for declaredPackage in "${MDLT_ORIGIN:?}/myx"/*/sh-lib/config ; do
@@ -280,11 +168,11 @@ LocalToolsManagerScopeFileDeclaredKeys(){
 		[ -f "$declaredFile" ] || continue
 		LC_ALL=C awk -F'|' '
 			/^## Form:/ {
-				form = substr( $0, 9 )
-				sub( /^[[:space:]]+/, "", form ) ; sub( /[.][[:space:]]*$/, "", form )
-				formFields = split( form, formField, "|" )
+				formLine = substr( $0, 9 )
+				sub( /^[[:space:]]+/, "", formLine ) ; sub( /[.][[:space:]]*$/, "", formLine )
+				formFields = split( formLine, formField, "|" )
 				keyAt = 0
-				for ( f = 1 ; f <= formFields ; f++ ) { if ( formField[f] == "key" ) keyAt = f ; }
+				for ( formIdx = 1 ; formIdx <= formFields ; formIdx++ ) { if ( formField[formIdx] == "key" ) keyAt = formIdx ; }
 				if ( keyAt == 0 ) { printf( "🙋 WARNING: %s:%d: the form names no key field, so no row of this file declares one\n", FILENAME, FNR ) > "/dev/stderr" ; }
 				next
 			}
@@ -298,66 +186,89 @@ LocalToolsManagerScopeFileDeclaredKeys(){
 	return 0
 }
 
-## Whether a name is the name of a setting: rc 0 when it is.
-LocalToolsManagerScopeKeyOk(){ ## key
-	case "$1" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) return 1 ;; esac
-	return 0
-}
-
 case "$1" in
 
 	## The scopes of this workspace, one `scope` row each. Its form is the help entry's.
 	--manager-scope-list)
-		local listId listRest scopeId scopeSubsystem scopeName scopeFile scopeDeletable
-		while IFS=$'\t' read -r listId listRest ; do
-			[ -n "$listId" ] || continue
-			LocalToolsManagerScopeFind "$1" "$listId" 2> /dev/null || continue
+		local scopeId scopeSubsystem scopeName scopeFile scopeDeletable
+		while IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable ; do
+			[ -n "$scopeId" ] || continue
 			LocalToolsManagerScopeRow
 		done <<< "$( LocalToolsManagerScopeSources )"
 		return 0
 	;;
 
-	## One scope: its own `scope` row, then a `key` row for every key it holds. A credential shows in its one form.
+	## One scope: its own `scope` row, then a `key` row for every key it holds and one for each key the console knows that the file does not hold. A credential shows in its one form.
 	--manager-scope-read)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable readKey scopeKnown=""
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable readHook readKey readKeys readKnownList readValue readType readSpec readScope readHolder readSecret readHow readState readKind readTakes readKnownKey readKnownDescription readMissingKey readMissingKind readMissingTakes readMissingDescription readMissingType
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s)" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		LocalToolsManagerScopeRow
-		scopeKnown="" ; LocalToolsManagerScopeHook known "$scopeId" || { set +e ; return 1 ; }
-		[ -z "$scopeHook" ] || scopeKnown="$( "$scopeHook" "$scopeName" )"
+		LocalToolsManagerScopeHook known "$scopeId" readHook || { set +e ; return 1 ; }
+		readKnownList=""
+		[ -z "$readHook" ] || readKnownList="$( "$readHook" "$scopeName" )"
+		readKeys="$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
+		LocalToolsManagerScopeHook describe "$scopeId" readHook || :
 		while IFS= read -r readKey ; do
 			[ -n "$readKey" ] || continue
-			LocalToolsManagerScopeKeyRow "$readKey"
-		done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
-		[ -z "$scopeKnown" ] || LocalToolsManagerScopeMissingRows "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
+			readType="setting" ; readHow="" ; readKind="-" ; readTakes="-"
+			readValue="$( LocalToolsManagerScopeCall read --select "$readKey" 2> /dev/null < /dev/null )" || :
+			! LocalToolsManagerScopeSecretKey "$readKey" || readType="credential"
+			readSpec=""
+			[ -z "$readHook" ] || readSpec="$( "$readHook" "$readKey" 2> /dev/null )" || :
+			[ -z "$readSpec" ] || IFS='|' read -r readScope readHolder readSecret readHow <<< "$readSpec"
+			readHow="${readHow//[[:space:]]/_}"
+			if [ -z "$readValue" ] ; then
+				readState="missing" ; readValue="-"
+			elif [ "$readType" = "credential" ] ; then
+				readState="secret-set" ; readValue="$( LocalToolsManagerScopeShown "$readKey" "$readValue" )"
+			else
+				readState="set" ; readValue="$( LocalToolsManagerScopeShown "$readKey" "$readValue" )"
+			fi
+			## what the console knows the key takes: its kind and what it takes
+			if [ -n "$readKnownList" ] ; then
+				IFS=$'\t' read -r readKnownKey readKind readTakes readKnownDescription <<< "$( printf '%s\n' "$readKnownList" | LC_ALL=C awk -F'\t' -v wantKey="$readKey" '$1 == wantKey && ! lineFound { print ; lineFound = 1 ; }' )"
+				[ "$readHow" != "-" ] && [ -n "$readHow" ] || readHow="${readKnownDescription:--}"
+				readKind="${readKind:--}" ; readTakes="${readTakes:--}"
+			fi
+			printf 'key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$readKey" "$readState" "$readValue" "$readType" "${readHow:--}" "$readKind" "$readTakes"
+		done <<< "$readKeys"
+		## the keys the console knows of the scope that its file does not hold: a variable that holds nothing, to be set from here
+		while IFS=$'\t' read -r readMissingKey readMissingKind readMissingTakes readMissingDescription ; do
+			[ -n "$readMissingKey" ] || continue
+			case $'\n'"$readKeys"$'\n' in *$'\n'"$readMissingKey"$'\n'*) continue ;; esac
+			readMissingType="setting" ; ! LocalToolsManagerScopeSecretKey "$readMissingKey" || readMissingType="credential"
+			printf 'key\t%s\tmissing\t-\t%s\t%s\t%s\t%s\n' "$readMissingKey" "$readMissingType" "${readMissingDescription:--}" "$readMissingKind" "${readMissingTakes:--}"
+		done <<< "$readKnownList"
 		return 0
 	;;
 
-	## One value whole, by its scope and key: the one operation here that prints a value as it is, asked when a form is told to reveal
-	## a credential. It prints the value alone.
+	## One value whole, by scope and key: the one operation here that prints a value as it is, asked when a form is told to reveal a credential.
 	--manager-scope-reveal)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, got $(( $# - 1 )) argument(s)" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
-		LocalToolsManagerScopeKeyOk "$3" || { echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was shown" >&2 ; set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
+		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was shown" >&2 ; set +e ; return 1 ;; esac
 		LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null
 		return 0
 	;;
 
-	## Saves one key of one scope: the value is the standard input, one line, never an argument. Its row `saved` says the key and what it
-	## holds now, as it is printed. An empty value is refused: a key is taken out with --manager-scope-unset.
+	## Saves one key of one scope: the value is the standard input, one line, never an argument; its row `saved` says the key and what it holds now, as printed. An empty value is refused.
 	--manager-scope-set)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable setValue setNow
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable setValue
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, the value on the standard input; got $(( $# - 1 )) argument(s) -- nothing was saved" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
-		LocalToolsManagerScopeKeyOk "$3" || { echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was saved" >&2 ; set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
+		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was saved" >&2 ; set +e ; return 1 ;; esac
 		setValue="$( cat )"
 		case "$setValue" in
 			'') echo "⛔ ERROR: $MDSC_CMD $1: the value on the standard input is empty -- nothing was saved. A key is taken out with --manager-scope-unset" >&2 ; set +e ; return 1 ;;
 			*$'\n'*) echo "⛔ ERROR: $MDSC_CMD $1: the value holds more than one line -- nothing was saved" >&2 ; set +e ; return 1 ;;
 		esac
 		printf '%s\n' "$setValue" | LocalToolsManagerScopeCall write --upsert-from-stdin "$3" > /dev/null || { echo "⛔ ERROR: $MDSC_CMD $1: the setting reader refused the write of $3 in $2 -- nothing was saved" >&2 ; set +e ; return 1 ; }
-		setNow="$( LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null )" || :
+		local setNow="$( LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null )"
 		if [ "$setNow" != "$setValue" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: $3 could not be saved: $2 does not hold the value after the write" >&2
 			set +e ; return 1
@@ -366,30 +277,31 @@ case "$1" in
 		return 0
 	;;
 
-	## Takes one key out of one scope. Its row `removed` says which; a key the scope does not hold is refused.
+	## Takes one key out of one scope; its row `removed` says which; a key the scope does not hold is refused.
 	--manager-scope-unset)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable unsetNow
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, got $(( $# - 1 )) argument(s) -- nothing was removed" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
-		LocalToolsManagerScopeKeyOk "$3" || { echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was removed" >&2 ; set +e ; return 1 ; }
-		if ! LocalToolsManagerScopeKeyNames "$scopeFile" | LC_ALL=C grep -q -x -F -- "$3" ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: the scope holds no such key -- nothing was removed" >&2
-			set +e ; return 1
-		fi
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
+		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was removed" >&2 ; set +e ; return 1 ;; esac
+		case $'\n'"$( LocalToolsManagerScopeKeyNames "$scopeFile" )"$'\n' in
+			*$'\n'"$3"$'\n'*) ;;
+			*) echo "⛔ ERROR: $MDSC_CMD $1: the scope holds no such key -- nothing was removed" >&2 ; set +e ; return 1 ;;
+		esac
 		LocalToolsManagerScopeCall write --delete "$3" > /dev/null || { echo "⛔ ERROR: $MDSC_CMD $1: the setting reader refused to take $3 out of $2 -- nothing was removed" >&2 ; set +e ; return 1 ; }
-		if LocalToolsManagerScopeKeyNames "$scopeFile" | LC_ALL=C grep -q -x -F -- "$3" ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: $3 could not be removed: $2 still holds it after the write" >&2
-			set +e ; return 1
-		fi
+		case $'\n'"$( LocalToolsManagerScopeKeyNames "$scopeFile" )"$'\n' in
+			*$'\n'"$3"$'\n'*) echo "⛔ ERROR: $MDSC_CMD $1: $3 could not be removed: $2 still holds it after the write" >&2 ; set +e ; return 1 ;;
+		esac
 		printf 'removed\t%s\t%s\n' "$2" "$3"
 		return 0
 	;;
 
-	## Takes every key out of one scope, one by one as --manager-scope-unset does; the scope stays. Its row `cleared` says how many.
+	## Takes every key out of one scope one by one; the scope stays; its row `cleared` says how many.
 	--manager-scope-clear)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable clearKey clearCount=0 clearLeft=0
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable clearKey clearCount=0 clearLeft=0
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was removed" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		while IFS= read -r clearKey ; do
 			[ -n "$clearKey" ] || continue
 			if LocalToolsManagerScopeCall write --delete "$clearKey" > /dev/null 2>&1 ; then clearCount=$(( clearCount + 1 )) ; fi
@@ -406,14 +318,12 @@ case "$1" in
 		return 0
 	;;
 
-	## Takes out of one scope every key the declarations give a default, as --manager-scope-unset does, so each reads that
-	## default again; the file, its comments and the other scopes stay. A scope holding any key that no declaration gives a
-	## default is refused, and nothing is taken out. Its row `reset` says how many keys were taken out.
+	## Takes out of one scope every key the declarations give a default, so each reads it again; a scope holding any key no declaration gives a default is refused and nothing is taken out; its row `reset` says how many.
 	--manager-scope-reset)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable resetKey resetCount=0 resetLeft=0
-		local resetUndeclared=""
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable resetKey resetCount=0 resetLeft=0 resetUndeclared
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was reset" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		resetUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
 		if [ -n "$resetUndeclared" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: $2 holds ${resetUndeclared} and no declaration gives them a default -- nothing was reset. A declaration is a settings-rows.list row of an installed package, or a settings line of the agents console's digest" >&2
@@ -435,20 +345,20 @@ case "$1" in
 		return 0
 	;;
 
-	## Deletes one scope, its file, where the subsystem has many: a scope of the remote tools or of the agents. The two common scopes
-	## stay. Its row `deleted` says which.
+	## Deletes one scope's file, where the subsystem has many; the two common scopes stay; its row `deleted` says which.
 	--manager-scope-delete)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable deleteUsers
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable deleteHook deleteUsers
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was deleted" >&2 ; set +e ; return 1 ; }
-		LocalToolsManagerScopeFind "$1" "$2" || { set +e ; return 1 ; }
+		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
+		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		if [ "$scopeDeletable" != "yes" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: this scope is the workspace's or the user's own, one of each, and is cleared, never deleted -- nothing was deleted" >&2
 			set +e ; return 1
 		fi
-		## A scope something uses is not deleted from under it (for the agents: a preset that another preset extends, or that a tier names): what the console registered says who.
-		LocalToolsManagerScopeHook guard "$scopeId" || { set +e ; return 1 ; }
-		if [ -n "$scopeHook" ] ; then
-			deleteUsers="$( "$scopeHook" "$scopeName" )"
+		## A scope something uses is not deleted from under it: what the console registered says who.
+		LocalToolsManagerScopeHook guard "$scopeId" deleteHook || { set +e ; return 1 ; }
+		if [ -n "$deleteHook" ] ; then
+			deleteUsers="$( "$deleteHook" "$scopeName" )"
 			if [ -n "$deleteUsers" ] ; then
 				echo "⛔ ERROR: $MDSC_CMD $1: the scope is in use by ${deleteUsers} -- nothing was deleted" >&2
 				set +e ; return 1
@@ -463,26 +373,28 @@ case "$1" in
 		return 0
 	;;
 
-	## Makes one scope, empty: its id is `<subsystem>:<name>`, the subsystem one that registered how a scope of it is made, the name a word a scope may be named by, and no scope of it is there
-	## already. Its row `created` says which. The variables are added to it by --manager-scope-set. Its form is the help entry's.
+	## Makes one scope, empty: `<subsystem>:<name>`, the subsystem one that registered how a scope of it is made, no scope of it there already; its row `created` says which.
 	--manager-scope-new)
-		local scopeHook scopeId scopeSubsystem scopeName scopeFile scopeDeletable newId="${2:-}"
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable newHook
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <subsystem>:<name>, got $(( $# - 1 )) argument(s) -- nothing was made" >&2 ; set +e ; return 1 ; }
-		case "$newId" in
-			*:*) LocalToolsManagerScopeNameOk "${newId#*:}" || { echo "⛔ ERROR: $MDSC_CMD $1: the name given is none a scope may have -- nothing was made" >&2 ; set +e ; return 1 ; } ;;
+		case "$2" in
+			*:*) case "${2#*:}" in ''|.*|-*|*/*|*[[:space:]]*|*=*|*:*) echo "⛔ ERROR: $MDSC_CMD $1: the name given is none a scope may have -- nothing was made" >&2 ; set +e ; return 1 ;; esac ;;
 			*) echo "⛔ ERROR: $MDSC_CMD $1: the id is <subsystem>:<name> -- nothing was made" >&2 ; set +e ; return 1 ;;
 		esac
-		if LocalToolsManagerScopeFind "$1" "$newId" 2> /dev/null && [ -e "$scopeFile" ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: that scope is there already -- nothing was made" >&2
-			set +e ; return 1
+		if scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" 2> /dev/null )" ; then
+			IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
+			if [ -e "$scopeFile" ] ; then
+				echo "⛔ ERROR: $MDSC_CMD $1: that scope is there already -- nothing was made" >&2
+				set +e ; return 1
+			fi
 		fi
-		LocalToolsManagerScopeHook create "$newId" || { set +e ; return 1 ; }
-		if [ -z "$scopeHook" ] ; then
+		LocalToolsManagerScopeHook create "$2" newHook || { set +e ; return 1 ; }
+		if [ -z "$newHook" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $1: no subsystem of this console makes a scope of that id -- nothing was made" >&2
 			set +e ; return 1
 		fi
-		"$scopeHook" "${newId#*:}" || { echo "⛔ ERROR: $MDSC_CMD $1: the scope could not be made -- nothing was made" >&2 ; set +e ; return 1 ; }
-		printf 'created\t%s\n' "$newId"
+		"$newHook" "${2#*:}" || { echo "⛔ ERROR: $MDSC_CMD $1: the scope could not be made -- nothing was made" >&2 ; set +e ; return 1 ; }
+		printf 'created\t%s\n' "$2"
 		return 0
 	;;
 

@@ -2,57 +2,28 @@
 # ^^^ for syntax checking in the editor only
 
 ##
-## LocalTools.ManagerDashboard.include -- the --manager-dashboard-read operation (F11.4 of the refactorings epic): the Dashboard, a super-system
-## of the console that `.local` owns. Sourced by the `--manager-dashboard-*)` arm of the dispatcher of any console of the family, each of which says in
-## `managerConsoleDashboardList` the plain list file in which its subsystem declares its panels; who may call was asked where the family is dispatched.
-##
-## A PANEL is a small set of FIGURES under one label, a `block` of the rows this operation prints; a screen draws it with no knowledge of what is in it:
-## every figure carries its own label, its unit, a level and, where it is a part of a whole, the share it is of it, for a bar. A panel that has no honest
-## figure on this host is left out, never guessed. A SUBSYSTEM REGISTERS ITS PANELS by declaring them in its list file, and the reader of each, a function,
-## which is its own (a subsystem's include) or is `.local`'s (The Machine, Disk Space): the list is plain text, so what a console offers is printed with no
-## python. The list holds two kinds of line, TAB-separated, with `#` lines and blank lines left alone:
-##   group <id> <label> <when> <include>
-##       a Dashboard submenu: <label> is what the screen calls it, capitalised words with their blanks written `_`; <when> the function that says, by its
-##       rc, whether it applies on this host (`-` for always), defined in <include>, a file under myx/ of the origin (`-` for none).
-##   panel <group> <name> <label> <reader> <include> <read>
-##       a panel of a group, `root` being the Dashboard itself: the reader is a function defined in <include> (`-` where it is `.local`'s own); <read> is
-##       `named` for a panel printed only where it is asked for by its name, never in the read of every panel of its group, or `-`.
-## The readers write figures with LocalToolsManagerDashboardFigure and take their time from dashboardNow.
-##
-## FOR VIEWING, AND CHEAP: a screen reads it every ten seconds. NO git command is run unless a panel is asked for by its name and declares itself so, and
-## nothing reaches another host. A SECRET IS NEVER PRINTED and none is read for the figures of `.local`.
+## LocalTools.ManagerDashboard.include -- the --manager-dashboard-read operation: the Dashboard, a super-system of the console that `.local` owns. Sourced by the `--manager-dashboard-*)` arm of the dispatcher of any console of the family, each of which says in `managerConsoleDashboardList` the plain list file in which its subsystem declares its panels.
+## A PANEL is a small set of FIGURES under one label, a `block` of the rows this operation prints, which a screen draws with no knowledge of what is in it: every figure carries its own label, its unit, a level and, where it is a part of a whole, the share it is of it, for a bar; a panel with no honest figure on this host is left out, never guessed. A subsystem registers its panels in its list file (TAB-separated, `#` and blank lines left alone) and the reader of each, a function that is its own (a subsystem's include) or `.local`'s (The Machine, Disk Space): `group <id> <label> <when> <include>` (a Dashboard submenu, <label> in capitalised words with blanks written `_`, <when> the function that says by its rc whether it applies on this host, `-` for always, defined in <include>, a file under myx/ of the origin, `-` for none) and `panel <group> <name> <label> <reader> <include> <read>` (a panel of a group, `root` being the Dashboard itself, the reader a function defined in <include>, `-` where it is `.local`'s own, <read> `named` for a panel printed only where asked for by its name, never in the read of every panel of its group, or `-`). The readers write figures with LocalToolsManagerDashboardFigure and take their time from dashboardNow.
+## For viewing, and cheap: a screen reads it every ten seconds, NO git command is run unless a panel is asked for by its name and declares itself so, nothing reaches another host, and a secret is never printed nor read for the figures of `.local`.
 ##
 
-## THE THRESHOLDS of a level, each pair `warn` from the first and `bad` from the second.
-## A volume and the memory by the share that is used, in percent. The load by what it is of
-## the processors, in percent: 100 is one runnable process for each of them.
-localManagerDashboardDiskWarn=85
-localManagerDashboardDiskBad=95
-localManagerDashboardMemoryWarn=90
-localManagerDashboardMemoryBad=97
-localManagerDashboardLoadWarn=100
-localManagerDashboardLoadBad=200
-
-## The volumes the subsystem asks Disk Space to show besides the workspace and its temp folder: a line each, `<name> TAB <label> TAB <path>`, the label
-## in capitalised words with their blanks written `_`. Set by the reader of the subsystem that registers Disk Space, ahead of calling it.
+## The volumes the subsystem asks Disk Space to show besides the workspace and its temp folder: a line each, `<name> TAB <label> TAB <path>`, the label in capitalised words with blanks written `_`; set by the reader of the subsystem that registers Disk Space, ahead of calling it.
 localManagerDashboardDiskVolumes=""
 
-## One `figure` row of the block being read, into dashboardRows of the operation, counted
-## in dashboardCount. Every field is made one field: its whitespace reads `_`, and an empty
-## one reads `-`, as in a registry.
+## One `figure` row of the block being read, into dashboardRows of the operation, counted in dashboardCount; every field is made one field, its whitespace read `_` and an empty one `-`, as in a registry.
 LocalToolsManagerDashboardFigure(){ ## block, figure, label, value, unit, level, share (may be empty)
-	local figureField figureRow="figure" figureTab=$'\t'
+	local figureField figureRow="figure"
 	for figureField in "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" "${7:-}" ; do
 		figureField="${figureField//[[:space:]]/_}"
-		figureRow="$figureRow$figureTab${figureField:--}"
+		figureRow="$figureRow"$'\t'"${figureField:--}"
 	done
 	dashboardRows="$dashboardRows$figureRow"$'\n'
 	dashboardCount=$(( dashboardCount + 1 ))
 	return 0
 }
 
-## The level of a share by a pair of thresholds, in dashboardLevel: `bad` from the second,
-## `warn` from the first, `ok` under it, and `-` for what is no whole number.
+## THE THRESHOLDS of a level, each pair `warn` from the first and `bad` from the second: a volume and the memory by the share used, in percent, the load by what it is of the processors, in percent (100 is one runnable process for each).
+## The level of a share by a pair of thresholds, in dashboardLevel: `bad` from the second, `warn` from the first, `ok` under it, and `-` for what is no whole number.
 LocalToolsManagerDashboardLevel(){ ## share, warn from, bad from
 	dashboardLevel="-"
 	case "${1:-}" in ''|*[!0123456789]*) return 0 ;; esac
@@ -60,8 +31,7 @@ LocalToolsManagerDashboardLevel(){ ## share, warn from, bad from
 	return 0
 }
 
-## What a part is of a whole, in dashboardShare: a whole number from 0 to 100, empty where
-## either is no whole number or the whole is nothing.
+## What a part is of a whole, in dashboardShare: a whole number from 0 to 100, empty where either is no whole number or the whole is nothing.
 LocalToolsManagerDashboardShare(){ ## part, whole
 	dashboardShare=""
 	case "${1:-}" in ''|*[!0123456789]*) return 0 ;; esac
@@ -71,8 +41,7 @@ LocalToolsManagerDashboardShare(){ ## part, whole
 	return 0
 }
 
-## How long ago a moment was, in seconds, in dashboardAge: by the one ISO reader
-## (LocalIsoToEpoch.awk). Empty where the text is no such date, or lies ahead of now.
+## How long ago a moment was, in seconds, in dashboardAge, by the one ISO reader (LocalIsoToEpoch.awk); empty where the text is no such date or lies ahead of now.
 LocalToolsManagerDashboardAge(){ ## a date and time as the ISO reader takes it
 	local ageEpoch
 	dashboardAge=""
@@ -84,18 +53,12 @@ LocalToolsManagerDashboardAge(){ ## a date and time as the ISO reader takes it
 	return 0
 }
 
-## WHAT IS SLOW TO READ AND CHANGES SELDOM IS KEPT, in the tooling's own temp folder of the
-## workspace, .local/temp/mdat-manager-dashboard.<name>: two lines, `<read, seconds since
-## 1970> <the words kept>` and then what they are said of, put in place by one rename, so no
-## reader finds half of them. LocalToolsManagerDashboardKept gives the words in
-## dashboardKept, rc 0, while they are of the same thing and younger than the seconds
-## given; rc 1, and nothing, for anything else. LocalToolsManagerDashboardKeep keeps them,
-## rc 1 where it cannot.
+## What is slow to read and changes seldom is kept, in .local/temp/mdat-manager-dashboard.<name> of the workspace: two lines, `<read, seconds since 1970> <the words kept>` and then what they are said of, put in place by one rename so no reader finds half of them; LocalToolsManagerDashboardKept gives the words in dashboardKept, rc 0, while they are of the same thing and younger than the seconds given, rc 1 and nothing for anything else, and LocalToolsManagerDashboardKeep keeps them, rc 1 where it cannot.
 LocalToolsManagerDashboardKept(){ ## name, for how many seconds, what it is said of
 	local keptFile="${MMDAPP%/}/.local/temp/mdat-manager-dashboard.$1" keptAsked="" keptWords="" keptOf=""
 	dashboardKept=""
 	[ -f "$keptFile" ] || return 1
-	{ read -r keptAsked keptWords && IFS= read -r keptOf ; } < "$keptFile" 2> /dev/null || return 1
+	{ read -r keptAsked keptWords && IFS= read -r keptOf ; } 2> /dev/null < "$keptFile" || return 1
 	case "$keptAsked" in ''|*[!0123456789]*|????????????*) return 1 ;; esac
 	[ -n "$keptWords" ] && [ "$keptOf" = "$3" ] && [ "$dashboardNow" -ge "$keptAsked" ] && [ "$(( dashboardNow - keptAsked ))" -lt "$2" ] || return 1
 	dashboardKept="$keptWords"
@@ -109,9 +72,7 @@ LocalToolsManagerDashboardKeep(){ ## name, what it is said of, the words to keep
 	return 0
 }
 
-## What a load average is of the processors, in dashboardShare, a whole number of percent
-## that stops at 100, with its level by the thresholds of the load in dashboardLevel. Both
-## read as nothing where the figure is no number or the processors are not known.
+## What a load average is of the processors, in dashboardShare, a whole number of percent that stops at 100, with its level by the thresholds of the load in dashboardLevel; both read as nothing where the figure is no number or the processors are not known.
 LocalToolsManagerDashboardLoad(){ ## load average, processors
 	local loadWhole loadPart="00" loadPercent
 	dashboardShare="" ; dashboardLevel="-"
@@ -121,26 +82,13 @@ LocalToolsManagerDashboardLoad(){ ## load average, processors
 	case "$1" in *.*) loadPart="${1#*.}00" ; loadPart="${loadPart:0:2}" ;; esac
 	case "$loadWhole" in ????????*) return 0 ;; esac
 	loadPercent=$(( ( 10#$loadWhole * 100 + 10#$loadPart ) / $2 ))
-	LocalToolsManagerDashboardLevel "$loadPercent" "$localManagerDashboardLoadWarn" "$localManagerDashboardLoadBad"
+	LocalToolsManagerDashboardLevel "$loadPercent" 100 200
 	[ "$loadPercent" -le 100 ] || loadPercent=100
 	dashboardShare="$loadPercent"
 	return 0
 }
 
-## THE MACHINE, by what each system has for it, asked now and never kept. A figure the host
-## gives no answer for is left out.
-##   the load averages    uptime(1), on all three: `load averages: 1.20 1.10 1.00`, or
-##                        `load average: 1.20, 1.10, 1.00`.
-##   the processors       macOS, FreeBSD: sysctl hw.ncpu. Linux: getconf _NPROCESSORS_ONLN.
-##   the memory           all of it, and what of it is free to use: the pages nothing holds
-##                        and those that are given up when asked. Used is all less that.
-##                        macOS: sysctl hw.memsize; vm_stat, its pages free, inactive and
-##                        speculative, by its own page size. FreeBSD: sysctl hw.physmem,
-##                        hw.pagesize, vm.stats.vm.v_free_count and v_inactive_count. Linux:
-##                        /proc/meminfo, MemTotal and MemAvailable, and on a kernel with no
-##                        MemAvailable MemFree, Buffers and Cached.
-##   the uptime           macOS, FreeBSD: sysctl kern.boottime, `{ sec = <seconds> ...`,
-##                        taken off now. Linux: /proc/uptime.
+## THE MACHINE, by what each system has for it, asked now and never kept; a figure the host gives no answer for is left out (uptime(1) for the load averages, sysctl or getconf for the processors, sysctl with vm_stat or /proc/meminfo for the memory, all of it and what of it is free to use, and sysctl kern.boottime or /proc/uptime for the uptime).
 LocalToolsManagerDashboardMachine(){
 	local machineKind machineText machineOne="" machineFive="" machineFifteen="" machineRest machineCpus="" machineTotal="" machineFree="" machineBoot="" machineUp="" machineUsed
 	machineKind="$( uname -s 2> /dev/null )" || :
@@ -214,7 +162,7 @@ LocalToolsManagerDashboardMachine(){
 	if [ -n "$machineTotal" ] && [ -n "$machineFree" ] && [ "$machineFree" -le "$machineTotal" ] ; then
 		machineUsed=$(( machineTotal - machineFree ))
 		LocalToolsManagerDashboardShare "$(( machineUsed / 1024 ))" "$(( machineTotal / 1024 ))"
-		LocalToolsManagerDashboardLevel "$dashboardShare" "$localManagerDashboardMemoryWarn" "$localManagerDashboardMemoryBad"
+		LocalToolsManagerDashboardLevel "$dashboardShare" 90 97
 		LocalToolsManagerDashboardFigure machine memory-used "Memory In Use" "$machineUsed" bytes "$dashboardLevel" "$dashboardShare"
 		LocalToolsManagerDashboardFigure machine memory-free "Memory To Use" "$machineFree" bytes - ""
 	fi
@@ -222,12 +170,7 @@ LocalToolsManagerDashboardMachine(){
 	return 0
 }
 
-## DISK SPACE, by df(1) in the one form all three systems share (`df -k -P`), of the volume
-## each of these lies on: the workspace, the tooling's own temp folder of it, and the volumes
-## the subsystem that registers it adds (localManagerDashboardDiskVolumes). A volume is printed
-## once, under the first of them that lies on it, so a later one has rows of its own only on
-## another volume. Of each: its size, what is used with the share df gives for it and a level
-## by the thresholds of a volume, and what is free.
+## DISK SPACE, by df(1) in the one form all three systems share (`df -k -P`), of the volume each of these lies on: the workspace, the tooling's own temp folder of it and the volumes the subsystem that registers it adds (localManagerDashboardDiskVolumes); a volume is printed once, under the first of them that lies on it, and of each its size, what is used with the share df gives and a level by the thresholds of a volume, and what is free.
 LocalToolsManagerDashboardDisk(){
 	local diskNames="" diskLabels="" diskName diskLabel diskPath diskAt diskBlocks diskUsed diskFree diskShare diskMount diskSeen=$'\n' diskTab=$'\t'
 	set --
@@ -251,7 +194,7 @@ $localManagerDashboardDiskVolumes}"
 		case "$diskSeen" in *$'\n'"$diskMount"$'\n'*) continue ;; esac
 		diskSeen="$diskSeen$diskMount"$'\n'
 		[ "$diskShare" -le 100 ] || diskShare=100
-		LocalToolsManagerDashboardLevel "$diskShare" "$localManagerDashboardDiskWarn" "$localManagerDashboardDiskBad"
+		LocalToolsManagerDashboardLevel "$diskShare" 85 95
 		LocalToolsManagerDashboardFigure disk "$diskName-size" "${diskLabel}_Size" "$(( diskBlocks * 1024 ))" bytes - ""
 		LocalToolsManagerDashboardFigure disk "$diskName-used" "${diskLabel}_Used" "$(( diskUsed * 1024 ))" bytes "$dashboardLevel" "$diskShare"
 		LocalToolsManagerDashboardFigure disk "$diskName-free" "${diskLabel}_Free" "$(( diskFree * 1024 ))" bytes - ""
@@ -272,11 +215,10 @@ $localManagerDashboardDiskVolumes}"
 
 case "$1" in
 
-	## The panels of one group of the Dashboard, each with its figures, as the list file of the console declares them: TAB-separated rows a screen reads.
-	## With no group the Dashboard itself (`root`), and after its panels a `group` row for each submenu that applies on this host. Their form is the help entry's.
+	## The panels of one group of the Dashboard, each with its figures, as the list file of the console declares them: TAB-separated rows a screen reads; with no group the Dashboard itself (`root`), and after its panels a `group` row for each submenu that applies on this host.
 	--manager-dashboard-read)
-		local readOp="$1" readGroup="root" readName readOne readKnown="" readFound readWanted=" " readList="${managerConsoleDashboardList:-}" readLine readKind readGroupOf readPanel readLabel readReader readInclude readNamed readWhen
-		local readPanels="" readGroups="" readTab=$'\t' readCount
+		local readOp="$1" readGroup="root" readName readCount readKnown="" readFound readWanted=" " readList="${managerConsoleDashboardList:-}" readKind readGroupOf readPanel readLabel readReader readInclude readNamed readWhen
+		local readPanels="" readGroups="" readTab=$'\t'
 		local dashboardRows="" dashboardCount=0 dashboardNow="" dashboardToday="" dashboardLevel="-" dashboardShare="" dashboardAge="" dashboardKept=""
 		shift
 		if [ "${1:-}" = "--group" ] ; then
@@ -292,16 +234,17 @@ case "$1" in
 		fi
 		## The two kinds of line of the list, each in the order of the list.
 		readPanels="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroup" '$1 == "panel" && $2 == wantGroup && NF >= 7 { print ; }' "$readList" )"
-		readGroups="$( LC_ALL=C awk -F'\t' '$1 == "group" && NF >= 5 { print ; }' "$readList" )"
+		## each group line behind the count of its panels, so the list is read once for every group
+		readGroups="$( LC_ALL=C awk -F'\t' '$1 == "panel" && NF >= 7 { panelCount[$2]++ ; } $1 == "group" && NF >= 5 { groupLine[++groupTotal] = $0 ; groupName[groupTotal] = $2 ; } END { for ( groupNo = 1 ; groupNo <= groupTotal ; groupNo++ ) { printf "%d\t%s\n", panelCount[groupName[groupNo]], groupLine[groupNo] ; } ; }' "$readList" )"
 		if [ "$readGroup" != "root" ] ; then
 			readFound="false"
-			while IFS="$readTab" read -r readKind readGroupOf readLabel readWhen readInclude ; do
-				[ "$readKind" = "group" ] && [ "$readGroupOf" = "$readGroup" ] && readFound="true"
+			while IFS="$readTab" read -r readCount readKind readGroupOf readLabel readWhen readInclude ; do
+				[ "$readKind" != "group" ] || [ "$readGroupOf" != "$readGroup" ] || readFound="true"
 			done <<< "$readGroups"
 			if [ "$readFound" != "true" ] ; then
 				readKnown="root"
-				while IFS="$readTab" read -r readKind readGroupOf readLabel readWhen readInclude ; do
-					[ "$readKind" = "group" ] && readKnown="$readKnown $readGroupOf"
+				while IFS="$readTab" read -r readCount readKind readGroupOf readLabel readWhen readInclude ; do
+					[ "$readKind" != "group" ] || readKnown="$readKnown $readGroupOf"
 				done <<< "$readGroups"
 				echo "⛔ ERROR: $MDSC_CMD $readOp: the group given is none of its groups -- nothing was printed. Its groups: ${readKnown// /, }" >&2
 				set +e ; return 1
@@ -313,14 +256,13 @@ case "$1" in
 			readKnown="$readKnown${readKnown:+ }$readPanel"
 		done <<< "$readPanels"
 		for readName in "$@" ; do
-			readFound="false"
-			for readOne in $readKnown ; do
-				[ "$readOne" != "$readName" ] || readFound="true"
-			done
-			if [ "$readFound" != "true" ] ; then
-				echo "⛔ ERROR: $MDSC_CMD $readOp: a word given is none of its blocks -- nothing was printed. Its blocks: ${readKnown// /, }" >&2
-				set +e ; return 1
-			fi
+			case " $readKnown " in
+				*" $readName "*) ;;
+				*)
+					echo "⛔ ERROR: $MDSC_CMD $readOp: a word given is none of its blocks -- nothing was printed. Its blocks: ${readKnown// /, }" >&2
+					set +e ; return 1
+				;;
+			esac
 			readWanted="$readWanted$readName "
 		done
 		## with no name, every panel of the group but those printed only where they are named
@@ -334,7 +276,7 @@ case "$1" in
 		while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed ; do
 			[ -n "$readPanel" ] || continue
 			case "$readWanted" in *" $readPanel "*) ;; *) continue ;; esac
-			[ "$readInclude" = "-" ] || . "$MDLT_ORIGIN/myx/$readInclude"
+			type "$readReader" > /dev/null 2>&1 || [ "$readInclude" = "-" ] || . "$MDLT_ORIGIN/myx/$readInclude"
 			if ! type "$readReader" > /dev/null 2>&1 ; then
 				echo "⛔ ERROR: $MDSC_CMD $readOp: the reader $readReader of the panel $readPanel is not defined${readInclude:+ in $readInclude} -- nothing was printed" >&2
 				set +e ; return 1
@@ -353,13 +295,12 @@ case "$1" in
 		done <<< "$readPanels"
 		## The Dashboard itself ends with its submenus, each that applies on this host: how many panels it holds.
 		if [ "$readGroup" = "root" ] && [ $# -eq 0 ] ; then
-			while IFS="$readTab" read -r readKind readGroupOf readLabel readWhen readInclude ; do
+			while IFS="$readTab" read -r readCount readKind readGroupOf readLabel readWhen readInclude ; do
 				[ "$readKind" = "group" ] && [ -n "$readGroupOf" ] || continue
 				if [ "$readWhen" != "-" ] ; then
-					[ "$readInclude" = "-" ] || . "$MDLT_ORIGIN/myx/$readInclude"
+					type "$readWhen" > /dev/null 2>&1 || [ "$readInclude" = "-" ] || . "$MDLT_ORIGIN/myx/$readInclude"
 					type "$readWhen" > /dev/null 2>&1 && "$readWhen" || continue
 				fi
-				readCount="$( LC_ALL=C awk -F'\t' -v wantGroup="$readGroupOf" '$1 == "panel" && $2 == wantGroup && NF >= 7 { found++ ; } END { print found + 0 ; }' "$readList" )"
 				printf 'group\t%s\t%s\t%s\n' "$readGroupOf" "$readLabel" "$readCount"
 			done <<< "$readGroups"
 		fi
