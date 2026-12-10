@@ -178,7 +178,7 @@ def askScopeKey(askKeyState, askKeyHeld):
     if not askKeySecret:
         askKeyForm = SCOPE_KIND_FORMS.get(askKeyHeld.get("kind", "-"))
         askKeyTakes = absent(askKeyHeld.get("takes", "-"))
-        askKeyDeclared = (askKeyForm(askKeyHeld, askKeyTakes) if askKeyForm and askKeyTakes else None) or declaredLine(askKeyState, askKeyHeld["name"])
+        askKeyDeclared = (askKeyForm(askKeyHeld, askKeyTakes) if askKeyForm and askKeyTakes else None) or DECLARED_LINES.get(askKeyHeld["name"])
     if askKeyDeclared is not None:
         return askScopeDeclared(askKeyState, askKeyHeld["name"], "" if askKeyHeld["state"] == "missing" else askKeyHeld["value"], askKeyHeld["scope"], askKeyHeld["scopeLabel"], askKeyDeclared)
     askKeyState.answer = None

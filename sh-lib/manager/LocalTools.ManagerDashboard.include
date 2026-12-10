@@ -26,7 +26,7 @@ LocalToolsManagerDashboardFigure(){ ## block, figure, label, value, unit, level,
 ## The level of a share by a pair of thresholds, in dashboardLevel: `bad` from the second, `warn` from the first, `ok` under it, and `-` for what is no whole number.
 LocalToolsManagerDashboardLevel(){ ## share, warn from, bad from
 	dashboardLevel="-"
-	case "${1:-}" in ''|*[!0123456789]*) return 0 ;; esac
+	case "${1:-}" in ''|*[!0-9]*) return 0 ;; esac
 	if [ "$1" -ge "$3" ] ; then dashboardLevel="bad" ; elif [ "$1" -ge "$2" ] ; then dashboardLevel="warn" ; else dashboardLevel="ok" ; fi
 	return 0
 }
@@ -34,8 +34,8 @@ LocalToolsManagerDashboardLevel(){ ## share, warn from, bad from
 ## What a part is of a whole, in dashboardShare: a whole number from 0 to 100, empty where either is no whole number or the whole is nothing.
 LocalToolsManagerDashboardShare(){ ## part, whole
 	dashboardShare=""
-	case "${1:-}" in ''|*[!0123456789]*) return 0 ;; esac
-	case "${2:-}" in ''|*[!0123456789]*|0) return 0 ;; esac
+	case "${1:-}" in ''|*[!0-9]*) return 0 ;; esac
+	case "${2:-}" in ''|*[!0-9]*|0) return 0 ;; esac
 	dashboardShare=$(( $1 * 100 / $2 ))
 	[ "$dashboardShare" -le 100 ] || dashboardShare=100
 	return 0
@@ -45,9 +45,9 @@ LocalToolsManagerDashboardShare(){ ## part, whole
 LocalToolsManagerDashboardAge(){ ## a date and time as the ISO reader takes it
 	local ageEpoch
 	dashboardAge=""
-	case "${1:-}" in [0123456789][0123456789][0123456789][0123456789]-[01][0123456789]-[0123][0123456789]*) ;; *) return 0 ;; esac
+	case "${1:-}" in [0-9][0-9][0-9][0-9]-[01][0-9]-[0123][0-9]*) ;; *) return 0 ;; esac
 	ageEpoch="$( LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/output/LocalIsoToEpoch.awk" <<< "$1" 2> /dev/null )" || :
-	case "$ageEpoch" in ''|*[!0123456789]*) return 0 ;; esac
+	case "$ageEpoch" in ''|*[!0-9]*) return 0 ;; esac
 	[ "$dashboardNow" -ge "$ageEpoch" ] || return 0
 	dashboardAge=$(( dashboardNow - ageEpoch ))
 	return 0
@@ -59,7 +59,7 @@ LocalToolsManagerDashboardKept(){ ## name, for how many seconds, what it is said
 	dashboardKept=""
 	[ -f "$keptFile" ] || return 1
 	{ read -r keptAsked keptWords && IFS= read -r keptOf ; } 2> /dev/null < "$keptFile" || return 1
-	case "$keptAsked" in ''|*[!0123456789]*|????????????*) return 1 ;; esac
+	case "$keptAsked" in ''|*[!0-9]*|????????????*) return 1 ;; esac
 	[ -n "$keptWords" ] && [ "$keptOf" = "$3" ] && [ "$dashboardNow" -ge "$keptAsked" ] && [ "$(( dashboardNow - keptAsked ))" -lt "$2" ] || return 1
 	dashboardKept="$keptWords"
 	return 0
@@ -76,8 +76,8 @@ LocalToolsManagerDashboardKeep(){ ## name, what it is said of, the words to keep
 LocalToolsManagerDashboardLoad(){ ## load average, processors
 	local loadWhole loadPart="00" loadPercent
 	dashboardShare="" ; dashboardLevel="-"
-	case "${1:-}" in ''|.*|*.*.*|*[!0123456789.]*) return 0 ;; esac
-	case "${2:-}" in ''|*[!0123456789]*|0|????????*) return 0 ;; esac
+	case "${1:-}" in ''|.*|*.*.*|*[!0-9.]*) return 0 ;; esac
+	case "${2:-}" in ''|*[!0-9]*|0|????????*) return 0 ;; esac
 	loadWhole="${1%%.*}"
 	case "$1" in *.*) loadPart="${1#*.}00" ; loadPart="${loadPart:0:2}" ;; esac
 	case "$loadWhole" in ????????*) return 0 ;; esac
@@ -138,27 +138,27 @@ LocalToolsManagerDashboardMachine(){
 		;;
 	esac
 	case "$machineBoot" in
-		*'sec = '[0123456789]*)
-			machineBoot="${machineBoot#*sec = }" ; machineBoot="${machineBoot%%[!0123456789]*}"
+		*'sec = '[0-9]*)
+			machineBoot="${machineBoot#*sec = }" ; machineBoot="${machineBoot%%[!0-9]*}"
 			case "$machineBoot" in ????????????*) ;; *) [ "$dashboardNow" -lt "$machineBoot" ] || machineUp=$(( dashboardNow - machineBoot )) ;; esac
 		;;
 	esac
-	case "$machineCpus" in ''|*[!0123456789]*|0|????????*) machineCpus="" ;; esac
-	case "$machineOne" in ''|.*|*.*.*|*[!0123456789.]*) ;; *)
+	case "$machineCpus" in ''|*[!0-9]*|0|????????*) machineCpus="" ;; esac
+	case "$machineOne" in ''|.*|*.*.*|*[!0-9.]*) ;; *)
 		LocalToolsManagerDashboardLoad "$machineOne" "$machineCpus"
 		LocalToolsManagerDashboardFigure machine load-1 "Load One Minute" "$machineOne" - "$dashboardLevel" "$dashboardShare"
 	;; esac
-	case "$machineFive" in ''|.*|*.*.*|*[!0123456789.]*) ;; *)
+	case "$machineFive" in ''|.*|*.*.*|*[!0-9.]*) ;; *)
 		LocalToolsManagerDashboardLoad "$machineFive" "$machineCpus"
 		LocalToolsManagerDashboardFigure machine load-5 "Load Five Minutes" "$machineFive" - "$dashboardLevel" "$dashboardShare"
 	;; esac
-	case "$machineFifteen" in ''|.*|*.*.*|*[!0123456789.]*) ;; *)
+	case "$machineFifteen" in ''|.*|*.*.*|*[!0-9.]*) ;; *)
 		LocalToolsManagerDashboardLoad "$machineFifteen" "$machineCpus"
 		LocalToolsManagerDashboardFigure machine load-15 "Load Fifteen Minutes" "$machineFifteen" - "$dashboardLevel" "$dashboardShare"
 	;; esac
 	[ -z "$machineCpus" ] || LocalToolsManagerDashboardFigure machine processors "Processors Online" "$machineCpus" count - ""
-	case "$machineTotal" in ''|*[!0123456789]*|0|??????????????????*) machineTotal="" ;; esac
-	case "$machineFree" in ''|*[!0123456789]*|??????????????????*) machineFree="" ;; esac
+	case "$machineTotal" in ''|*[!0-9]*|0|??????????????????*) machineTotal="" ;; esac
+	case "$machineFree" in ''|*[!0-9]*|??????????????????*) machineFree="" ;; esac
 	if [ -n "$machineTotal" ] && [ -n "$machineFree" ] && [ "$machineFree" -le "$machineTotal" ] ; then
 		machineUsed=$(( machineTotal - machineFree ))
 		LocalToolsManagerDashboardShare "$(( machineUsed / 1024 ))" "$(( machineTotal / 1024 ))"
@@ -166,7 +166,7 @@ LocalToolsManagerDashboardMachine(){
 		LocalToolsManagerDashboardFigure machine memory-used "Memory In Use" "$machineUsed" bytes "$dashboardLevel" "$dashboardShare"
 		LocalToolsManagerDashboardFigure machine memory-free "Memory To Use" "$machineFree" bytes - ""
 	fi
-	case "$machineUp" in ''|*[!0123456789]*|????????????*) ;; *) LocalToolsManagerDashboardFigure machine uptime "Machine Up For" "$machineUp" seconds - "" ;; esac
+	case "$machineUp" in ''|*[!0-9]*|????????????*) ;; *) LocalToolsManagerDashboardFigure machine uptime "Machine Up For" "$machineUp" seconds - "" ;; esac
 	return 0
 }
 
@@ -184,8 +184,8 @@ $localManagerDashboardDiskVolumes}"
 	[ $# -gt 0 ] || return 0
 	## One line a folder, in the order asked: which it is, blocks of 1024 in all, used and free, the share used, the mount.
 	while IFS="$diskTab" read -r diskAt diskBlocks diskUsed diskFree diskShare diskMount ; do
-		case "$diskAt" in ''|*[!0123456789]*) continue ;; esac
-		case "$diskBlocks$diskUsed$diskFree$diskShare" in ''|*[!0123456789]*) continue ;; esac
+		case "$diskAt" in ''|*[!0-9]*) continue ;; esac
+		case "$diskBlocks$diskUsed$diskFree$diskShare" in ''|*[!0-9]*) continue ;; esac
 		[ -n "$diskMount" ] || continue
 		diskName="$diskNames" ; diskLabel="$diskLabels"
 		while [ "$diskAt" -gt 1 ] ; do diskName="${diskName#* }" ; diskLabel="${diskLabel#* }" ; diskAt=$(( diskAt - 1 )) ; done
@@ -284,7 +284,7 @@ case "$1" in
 		done <<< "$readPanels"
 		## Now, once for every figure of the call: seconds since 1970, and this host's date of today.
 		read -r dashboardNow dashboardToday <<< "$( date '+%s %Y-%m-%d' 2> /dev/null )" || :
-		case "$dashboardNow" in ''|*[!0123456789]*) dashboardNow=0 ;; esac
+		case "$dashboardNow" in ''|*[!0-9]*) dashboardNow=0 ;; esac
 		while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed ; do
 			[ -n "$readPanel" ] || continue
 			case "$readWanted" in *" $readPanel "*) ;; *) continue ;; esac

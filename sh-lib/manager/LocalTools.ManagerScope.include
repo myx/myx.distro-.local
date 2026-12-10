@@ -256,7 +256,7 @@ case "$1" in
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, got $(( $# - 1 )) argument(s)" >&2 ; set +e ; return 1 ; }
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
-		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was shown" >&2 ; set +e ; return 1 ;; esac
+		case "$3" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was shown" >&2 ; set +e ; return 1 ;; esac
 		LocalToolsManagerScopeCall read --select "$3" 2> /dev/null < /dev/null
 		return 0
 	;;
@@ -267,7 +267,7 @@ case "$1" in
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, the value on the standard input; got $(( $# - 1 )) argument(s) -- nothing was saved" >&2 ; set +e ; return 1 ; }
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
-		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was saved" >&2 ; set +e ; return 1 ;; esac
+		case "$3" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was saved" >&2 ; set +e ; return 1 ;; esac
 		setValue="$( cat )"
 		case "$setValue" in
 			'') echo "⛔ ERROR: $MDSC_CMD $1: the value on the standard input is empty -- nothing was saved. A key is taken out with --manager-scope-unset" >&2 ; set +e ; return 1 ;;
@@ -289,7 +289,7 @@ case "$1" in
 		[ $# -eq 3 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id> <key>, got $(( $# - 1 )) argument(s) -- nothing was removed" >&2 ; set +e ; return 1 ; }
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
-		case "$3" in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was removed" >&2 ; set +e ; return 1 ;; esac
+		case "$3" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was removed" >&2 ; set +e ; return 1 ;; esac
 		case $'\n'"$( LocalToolsManagerScopeKeyNames "$scopeFile" )"$'\n' in
 			*$'\n'"$3"$'\n'*) ;;
 			*) echo "⛔ ERROR: $MDSC_CMD $1: the scope holds no such key -- nothing was removed" >&2 ; set +e ; return 1 ;;
