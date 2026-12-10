@@ -7,8 +7,6 @@
 FEATURE_FIELDS = ("feature", "part", "state", "disk", "memory", "running", "install", "update", "uninstall", "detail")
 ## How a state reads on the screen.
 FEATURE_STATE_WORDS = {"not-installed": "not installed", "unsupported": "not supported here"}
-## The commands a row may be offered, in the order they are shown.
-FEATURE_COMMANDS = ("install", "update", "uninstall")
 ## The reads the plan of a command and the dialogs of a use are held by.
 FEATURE_PLAN_READ = "full:feature-part"
 
@@ -27,7 +25,9 @@ def featureDetail(detailHeld, detailName):
     return ""
 
 
-FEATURE_USES = {"chat": (("ask", "Ask a prompt"), ("preset", "Make a local preset")), "stt": (("voice", "Voice test"),)}
+## The look of a state: an installed part plain bold, a broken one bad, any other dim.
+def featureStateLook(lookState):
+    return BOLD if lookState == "installed" else (LEVEL_BAD if lookState == "broken" else DIM)
 
 
 ## The rows `--manager-feature-list` printed, in its order: a feature with its parts under it, each with the commands the tooling gives it and, under an installed part, its uses; `only` keeps one feature.
@@ -46,15 +46,17 @@ def parseFeatureLevels(readKey, parseLevel, parseText, parseOnly=None, parseUses
         parseRow["isPart"] = parseIsPart
         parseRow["indent"] = 1 if parseIsPart else 0
         parseRow["tail"] = FEATURE_STATE_WORDS.get(parseHeld["state"], parseHeld["state"]) + (", " + shortBytes(parseHeld["disk"]) if parseHeld["disk"] not in ("0", "-") else "")
-        ## the look of a state: an installed part plain bold, a broken one bad, any other dim
-        parseRow["look"] = BOLD if parseHeld["state"] == "installed" else (LEVEL_BAD if parseHeld["state"] == "broken" else DIM)
+        parseRow["look"] = featureStateLook(parseHeld["state"])
         parseRows.append(parseRow)
-        for parseWhat in FEATURE_COMMANDS:
+        ## the commands a row may be offered, in the order they are shown
+        for parseWhat in ("install", "update", "uninstall"):
             ## the command as the tooling printed it: its words are its own, and an underscore in one (q4_k_m) is no space
             parseWords = parseHeld[parseWhat].split()
-            if "--manager-feature-part" not in parseWords or len(parseWords) < parseWords.index("--manager-feature-part") + 4:
+            if "--manager-feature-part" not in parseWords:
                 continue
             parseAt = parseWords.index("--manager-feature-part")
+            if len(parseWords) < parseAt + 4:
+                continue
             parseCommand = newRow("%s:%s" % (parseRow["id"], parseWhat), parseWhat.capitalize() + (" " + parseHeld["part"] if parseIsPart else ""), "feature-command", False, parseFields)
             parseCommand["indent"] = 2
             parseCommand["featureCommand"] = {"what": parseWhat, "words": parseWords[parseAt:parseAt + 4], "feature": parseWords[parseAt + 2], "part": parseWords[parseAt + 3], "state": parseHeld["state"]}
@@ -62,10 +64,10 @@ def parseFeatureLevels(readKey, parseLevel, parseText, parseOnly=None, parseUses
             ## the first command the tooling offers the row, apart from a command row's `featureCommand`, so the feature or part keeps its own facts in the left pane
             parseRow.setdefault("offeredCommand", parseCommand["featureCommand"])
         if parseUses and parseIsPart and parseHeld["state"] == "installed":
-            for parseUse, parseLabel in FEATURE_USES.get(featureDetail(parseHeld, "part"), ()):
+            for parseUse, parseLabel in {"chat": (("ask", "Ask a prompt"), ("preset", "Make a local preset")), "stt": (("voice", "Voice test"),)}.get(featureDetail(parseHeld, "part"), ()):
                 parseUseRow = newRow("%s:%s" % (parseRow["id"], parseUse), parseLabel, "feature-use", False, parseFields)
                 parseUseRow["indent"] = 2
-                parseUseRow["featureUse"] = {"use": parseUse, "part": parseHeld["part"], "model": parseHeld["part"]}
+                parseUseRow["featureUse"] = {"use": parseUse, "part": parseHeld["part"]}
                 parseRows.append(parseUseRow)
     return {parseLevel: parseRows}
 
@@ -86,14 +88,9 @@ def featuresSummary(summaryState, summaryPath, summaryRow, summaryForm):
                              [[(summaryOne["feature"]["part"] if summaryOne["isPart"] else summaryOne["feature"]["feature"]), FEATURE_STATE_WORDS.get(summaryOne["feature"]["state"], summaryOne["feature"]["state"]),
                                shortBytes(summaryOne["feature"]["disk"]), shortBytes(summaryOne["feature"]["memory"]), summaryOne["feature"]["running"]] for summaryOne in summaryHeld],
                              ("key", "enum", "text", "text", "enum"),
-                             looks=[[BOLD, BOLD if summaryOne["feature"]["state"] == "installed" else (LEVEL_BAD if summaryOne["feature"]["state"] == "broken" else DIM), None, None, None] for summaryOne in summaryHeld])
+                             looks=[[BOLD, featureStateLook(summaryOne["feature"]["state"]), None, None, None] for summaryOne in summaryHeld])
 
 
-FEATURE_RUNS = {
-    "install": "It installs the part: the plan is shown first, what it needs and the space it takes, and nothing is done until Run is pressed there.",
-    "update": "It takes the part out and installs it again: the plan is shown first, and nothing is done until Run is pressed there.",
-    "uninstall": "It removes the part: the plan is shown first, and nothing is done until Run is pressed there.",
-}
 FEATURE_USES_SAY = {
     "ask": "A free prompt to this model, through the chat server it runs. No secret belongs in a prompt.",
     "preset": "A preset of the `local` CLI service made from this model, in one step.",
@@ -107,14 +104,14 @@ def featuresFocus(focusState, focusRow):
         focusCommand = focusRow["featureCommand"]
         return [looked("%s %s" % (focusCommand["what"].capitalize(), focusCommand["part"]), BOLD)] + factLines([
             ("runs", "DistroAgentsTools.fn.sh " + " ".join(focusCommand["words"])),
-        ], focusState.viewWidth) + [""] + wrapToCells(FEATURE_RUNS[focusCommand["what"]], max(10, focusState.viewWidth - 1))
+        ], focusState.viewWidth) + [""] + wrapToCells({"install": "It installs the part: the plan is shown first, what it needs and the space it takes, and nothing is done until Run is pressed there.", "update": "It takes the part out and installs it again: the plan is shown first, and nothing is done until Run is pressed there.", "uninstall": "It removes the part: the plan is shown first, and nothing is done until Run is pressed there."}[focusCommand["what"]], max(10, focusState.viewWidth - 1))
     if focusRow.get("featureUse"):
         focusUse = focusRow["featureUse"]
         return [looked(focusRow["label"], BOLD)] + factLines([("model" if focusUse["use"] != "voice" else "part", focusUse["part"])], focusState.viewWidth) + [""] + wrapToCells(FEATURE_USES_SAY[focusUse["use"]], max(10, focusState.viewWidth - 1))
     if focusRow.get("feature"):
         focusHeld = focusRow["feature"]
         return [looked(focusRow["label"], BOLD)] + factLines([("feature", focusHeld["feature"]), ("part", "" if focusHeld["part"] == "-" else focusHeld["part"]),
-                                                         ("state", FEATURE_STATE_WORDS.get(focusHeld["state"], focusHeld["state"]), BOLD if focusHeld["state"] == "installed" else (LEVEL_BAD if focusHeld["state"] == "broken" else DIM)),
+                                                         ("state", FEATURE_STATE_WORDS.get(focusHeld["state"], focusHeld["state"]), featureStateLook(focusHeld["state"])),
                                                          ("on disk", shortBytes(focusHeld["disk"])), ("in memory", ("about " + shortBytes(focusHeld["memory"])) if focusHeld["memory"] not in ("0", "-") else "-"),
                                                          ("runs", {"yes": "yes", "no": "no"}.get(focusHeld["running"], "")),
                                                          ("detail", unspaced(focusHeld["detail"]))], focusState.viewWidth)
@@ -225,15 +222,15 @@ def submitFeatureUse(submitUseState, submitUseDialog, submitUseButton):
     submitUseAbout = submitUseDialog["about"]
     submitUseUse = submitUseAbout["use"]
     if submitUseUse["use"] == "ask":
-        askCall(submitUseState, "feature-use", submitUseUse["model"], callWords("feature-ask", submitUseUse["model"]), dialogValue(submitUseDialog, "prompt").rstrip("\n") + "\n", {"viewKey": submitUseAbout["viewKey"], "use": "ask", "model": submitUseUse["model"]})
+        askCall(submitUseState, "feature-use", submitUseUse["part"], callWords("feature-ask", submitUseUse["part"]), dialogValue(submitUseDialog, "prompt").rstrip("\n") + "\n", {"viewKey": submitUseAbout["viewKey"], "use": "ask", "model": submitUseUse["part"]})
     elif submitUseUse["use"] == "voice":
         submitUseName = dialogValue(submitUseDialog, "file").strip()
-        askCall(submitUseState, "feature-use", "stt", callWords("feature-stt") + ([submitUseName] if submitUseName else []), None, {"viewKey": submitUseAbout["viewKey"], "use": "voice", "model": submitUseUse["model"]})
+        askCall(submitUseState, "feature-use", "stt", callWords("feature-stt") + ([submitUseName] if submitUseName else []), None, {"viewKey": submitUseAbout["viewKey"], "use": "voice", "model": submitUseUse["part"]})
     else:
         submitUseName = dialogValue(submitUseDialog, "name").strip()
-        askCall(submitUseState, "feature-use", submitUseUse["model"], callWords("feature-preset", submitUseUse["model"]) + (["--name", submitUseName] if submitUseName else []), None,
-                {"viewKey": submitUseAbout["viewKey"], "use": "preset", "model": submitUseUse["model"]})
-    submitUseState.notice = "%s asked of the tooling: %s" % (submitUseUse["use"], submitUseUse["model"])
+        askCall(submitUseState, "feature-use", submitUseUse["part"], callWords("feature-preset", submitUseUse["part"]) + (["--name", submitUseName] if submitUseName else []), None,
+                {"viewKey": submitUseAbout["viewKey"], "use": "preset", "model": submitUseUse["part"]})
+    submitUseState.notice = "%s asked of the tooling: %s" % (submitUseUse["use"], submitUseUse["part"])
     submitUseState.noticeOf = None
     return None
 
@@ -326,8 +323,6 @@ registerCliForm("local", "a local preset: one of the chat models installed on th
 
 ## `--manager-feature-models [--profile <p>] [--all]` prints the plan without `--yes` and installs the missing parts with it; the dialog runs it with `--yes` only for the choices whose plan was shown and is not blocked.
 FEATURE_SET_READ = "full:feature-set"
-FEATURE_SET_PROFILES = (("", "the profile of this host"), ("shared-cpu", "shared-cpu"), ("big-cpu", "big-cpu"), ("gpu", "gpu"))
-FEATURE_SET_ALL = ("all", "all the chat models of the list, in place of the one of the profile")
 DIALOGS["feature-set"] = {"title": "Install the agreed set", "feeds": "featureset", "reads": ("full:{kind}",), "first": "profile",
                           "controls": ({"name": "about", "kind": "text"},
                                        {"name": "profile", "kind": "radios", "label": "Profile"},
@@ -342,7 +337,7 @@ def askFeatureSet(askSetState, askSetRow):
     askSetState.plans.pop(FEATURE_SET_READ, None)
     askSetState.forced.add(FEATURE_SET_READ)
     openDialog(askSetState, "feature-set", {"about": {"lines": ["The plan is being read; nothing is installed by reading it."]},
-                                      "profile": {"options": list(FEATURE_SET_PROFILES), "value": ""}, "all": {"options": [FEATURE_SET_ALL]}},
+                                      "profile": {"options": [("", "the profile of this host"), ("shared-cpu", "shared-cpu"), ("big-cpu", "big-cpu"), ("gpu", "gpu")], "value": ""}, "all": {"options": [("all", "all the chat models of the list, in place of the one of the profile")]}},
                {"target": {"kind": "feature-set", "id": "set", "level": "", "read": ["--manager-feature-models"]}, "plan": None, "asked": ("", False), "viewKey": viewKeyOf(askSetState)}, "Install the agreed set")
     return ""
 
@@ -399,7 +394,7 @@ def submitFeatureSet(submitSetState, submitSetDialog, submitSetButton):
     if submitSetAbout["plan"]["blocked"]:
         return "the plan is blocked: nothing can be installed"
     closeDialog(submitSetState)
-    runFollowed(submitSetState, "Install the agreed set", ["--manager-feature-models"] + (["--profile", submitSetChoice[0]] if submitSetChoice[0] else []) + (["--all"] if submitSetChoice[1] else []) + ["--yes"])
+    runFollowed(submitSetState, "Install the agreed set", submitSetAbout["target"]["read"] + ["--yes"])
     return None
 
 

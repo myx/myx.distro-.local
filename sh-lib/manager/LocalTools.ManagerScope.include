@@ -89,8 +89,10 @@ LocalToolsManagerScopeCall(){ ## `read` or `write`, then the reader's arguments 
 		common:workspace) ( set -- --system-config-option "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
 		common:user-*) ( USER="$( id -un 2> /dev/null || : )" ; set -- --custom-config-option "$@" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" ) ;;
 		*)
-			## the line of the subsystem is read first: a loop over it would take the standard input a write carries
-			IFS=$'\t' read -r callKind callId callReader callCall callInclude <<< "$( LocalToolsManagerScopeRegistered source | LC_ALL=C awk -F'\t' -v subsystemId="${scopeId%%:*}" '$2 == subsystemId && ! lineFound { print ; lineFound = 1 ; }' )"
+			## the loop reads its own here-string: the standard input a write carries stays for the call after it
+			while IFS=$'\t' read -r callKind callId callReader callCall callInclude ; do
+				[ "$callId" != "${scopeId%%:*}" ] || break
+			done <<< "$( LocalToolsManagerScopeRegistered source )"
 			[ -n "${callCall:-}" ] || return 1
 			LocalToolsManagerScopeHookReady "$callCall" "$callInclude" || return 1
 			"$callCall" "$callHow" "$@"
@@ -108,7 +110,7 @@ LocalToolsManagerScopeKeyNames(){ ## file
 ## Whether a key is a credential, and a value as it is printed: a credential in its one form, a password inside a URL masked alone, any other value as it is, whitespace read `_`.
 LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a credential
 	local secretKind secretCheck secretShow secretUrl secretInclude
-	read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
+	IFS=$'\t' read -r secretKind secretCheck secretShow secretUrl secretInclude <<< "$( LocalToolsManagerScopeRegistered secret )"
 	[ -n "${secretCheck:-}" ] || return 1
 	LocalToolsManagerScopeHookReady "$secretCheck" "$secretInclude" || return 1
 	"$secretCheck" "$1"
@@ -116,7 +118,7 @@ LocalToolsManagerScopeSecretKey(){ ## key -- rc 0 where the console says it is a
 
 LocalToolsManagerScopeShown(){ ## key, value
 	local shownText="$2" shownKind shownCheck shownShow shownUrl shownInclude
-	read -r shownKind shownCheck shownShow shownUrl shownInclude <<< "$( LocalToolsManagerScopeRegistered secret | LC_ALL=C awk 'NR==1 { gsub(/\t/, " ") ; print ; }' )"
+	IFS=$'\t' read -r shownKind shownCheck shownShow shownUrl shownInclude <<< "$( LocalToolsManagerScopeRegistered secret )"
 	if [ -n "${shownCheck:-}" ] && LocalToolsManagerScopeHookReady "$shownCheck" "$shownInclude" && LocalToolsManagerScopeHookReady "$shownShow" "$shownInclude" && LocalToolsManagerScopeHookReady "$shownUrl" "$shownInclude" ; then
 		if "$shownCheck" "$1" ; then
 			shownText="$( "$shownShow" "$2" )"
@@ -130,19 +132,44 @@ LocalToolsManagerScopeShown(){ ## key, value
 
 ## The `scope` row of the scope found: id, label as the console shows a folder, key count, whether it may be cleared, whether it may be deleted, and its file.
 LocalToolsManagerScopeRow(){
-	local rowCount=0 rowText
+	local rowCount=0 rowText rowCleared=no
 	while IFS= read -r rowText ; do
 		[ -n "$rowText" ] || continue
 		rowCount=$(( rowCount + 1 ))
 	done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
+	[ "$rowCount" -eq 0 ] || rowCleared=yes
 	printf 'scope\t%s\t%s\t%s\t%s\t%s\t%s\n' "$scopeId" "$( printf '%s: %s' "$scopeSubsystem" "$scopeName" | LC_ALL=C tr -s '[:space:]' '_' )" \
-		"$rowCount" "$( [ "$rowCount" -gt 0 ] && echo yes || echo no )" "$scopeDeletable" "${scopeFile//[[:space:]]/_}"
+		"$rowCount" "$rowCleared" "$scopeDeletable" "${scopeFile//[[:space:]]/_}"
 }
 
 ## The keys of one scope (standard input, one a line) that no declaration gives a default: a row of an installed package's settings-rows.list, or a `settings` line of the agents console's digest, read only where no file declares the key.
 LocalToolsManagerScopeUndeclaredKeys(){
-	local undeclaredKey undeclaredFileKeys undeclaredAgentKeys undeclaredTools undeclaredRest=""
-	undeclaredFileKeys=" $( LocalToolsManagerScopeFileDeclaredKeys | LC_ALL=C tr '\n' ' ' ) "
+	local undeclaredKey undeclaredFileKeys undeclaredAgentKeys undeclaredTools undeclaredRest="" declaredPackage declaredFile
+	## The declared keys: a row of a settings-rows.list is read by the form its own `## Form:` line names, and declares nothing, said with its file and line, where its field count differs or the file names no form.
+	undeclaredFileKeys=" $(
+		{
+		for declaredPackage in "${MDLT_ORIGIN:?}/myx"/*/sh-lib/config ; do
+			declaredFile="$declaredPackage/settings-rows.list"
+			[ -f "$declaredFile" ] || continue
+			LC_ALL=C awk -F'|' '
+				/^## Form:/ {
+					formLine = substr( $0, 9 )
+					sub( /^[[:space:]]+/, "", formLine ) ; sub( /[.][[:space:]]*$/, "", formLine )
+					formFields = split( formLine, formField, "|" )
+					keyAt = 0
+					for ( formIdx = 1 ; formIdx <= formFields ; formIdx++ ) { if ( formField[formIdx] == "key" ) keyAt = formIdx ; }
+					if ( keyAt == 0 ) { printf( "🙋 WARNING: %s:%d: the form names no key field, so no row of this file declares one\n", FILENAME, FNR ) > "/dev/stderr" ; }
+					next
+				}
+				/^#/ { next ; }
+				NF == 0 { next ; }
+				formFields == 0 { if ( ! noForm ) { printf( "🙋 WARNING: %s: the file names no form line, so its rows declare nothing\n", FILENAME ) > "/dev/stderr" ; noForm = 1 ; } next ; }
+				NF != formFields { printf( "🙋 WARNING: %s:%d: the row has %d fields and the form names %d, so it declares nothing\n", FILENAME, FNR, NF, formFields ) > "/dev/stderr" ; next ; }
+				keyAt > 0 && $keyAt != "" { print $keyAt ; }
+			' "$declaredFile"
+		done
+		} | LC_ALL=C tr '\n' ' '
+	) "
 	while IFS= read -r undeclaredKey ; do
 		[ -n "$undeclaredKey" ] || continue
 		case "$undeclaredFileKeys" in *" $undeclaredKey "*) continue ;; esac
@@ -156,32 +183,6 @@ LocalToolsManagerScopeUndeclaredKeys(){
 		[ -n "$undeclaredKey" ] || continue
 		case "$undeclaredAgentKeys" in *" $undeclaredKey "*) continue ;; esac
 		printf '%s\n' "$undeclaredKey"
-	done
-	return 0
-}
-
-## The keys the installed packages declare in their sh-lib/config, one a line: a row is read by the form its own `## Form:` line names, and declares nothing, said with its file and line, where its field count differs or the file names no form.
-LocalToolsManagerScopeFileDeclaredKeys(){
-	local declaredPackage declaredFile
-	for declaredPackage in "${MDLT_ORIGIN:?}/myx"/*/sh-lib/config ; do
-		declaredFile="$declaredPackage/settings-rows.list"
-		[ -f "$declaredFile" ] || continue
-		LC_ALL=C awk -F'|' '
-			/^## Form:/ {
-				formLine = substr( $0, 9 )
-				sub( /^[[:space:]]+/, "", formLine ) ; sub( /[.][[:space:]]*$/, "", formLine )
-				formFields = split( formLine, formField, "|" )
-				keyAt = 0
-				for ( formIdx = 1 ; formIdx <= formFields ; formIdx++ ) { if ( formField[formIdx] == "key" ) keyAt = formIdx ; }
-				if ( keyAt == 0 ) { printf( "🙋 WARNING: %s:%d: the form names no key field, so no row of this file declares one\n", FILENAME, FNR ) > "/dev/stderr" ; }
-				next
-			}
-			/^#/ { next ; }
-			NF == 0 { next ; }
-			formFields == 0 { if ( ! noForm ) { printf( "🙋 WARNING: %s: the file names no form line, so its rows declare nothing\n", FILENAME ) > "/dev/stderr" ; noForm = 1 ; } next ; }
-			NF != formFields { printf( "🙋 WARNING: %s:%d: the row has %d fields and the form names %d, so it declares nothing\n", FILENAME, FNR, NF, formFields ) > "/dev/stderr" ; next ; }
-			keyAt > 0 && $keyAt != "" { print $keyAt ; }
-		' "$declaredFile"
 	done
 	return 0
 }
@@ -200,7 +201,7 @@ case "$1" in
 
 	## One scope: its own `scope` row, then a `key` row for every key it holds and one for each key the console knows that the file does not hold. A credential shows in its one form.
 	--manager-scope-read)
-		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable readHook readKey readKeys readKnownList readValue readType readSpec readScope readHolder readSecret readHow readState readKind readTakes readKnownKey readKnownDescription readMissingKey readMissingKind readMissingTakes readMissingDescription readMissingType
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable readHook readKey readKeys readKnownList readValue readType readSpec readScope readHolder readSecret readHow readState readKind readTakes readKnownLine readKnownDescription readMissingKey readMissingKind readMissingTakes readMissingDescription readMissingType
 		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s)" >&2 ; set +e ; return 1 ; }
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
@@ -228,7 +229,12 @@ case "$1" in
 			fi
 			## what the console knows the key takes: its kind and what it takes
 			if [ -n "$readKnownList" ] ; then
-				IFS=$'\t' read -r readKnownKey readKind readTakes readKnownDescription <<< "$( printf '%s\n' "$readKnownList" | LC_ALL=C awk -F'\t' -v wantKey="$readKey" '$1 == wantKey && ! lineFound { print ; lineFound = 1 ; }' )"
+				readKnownLine=$'\n'"$readKnownList"
+				case "$readKnownLine" in
+					*$'\n'"$readKey"$'\t'*) readKnownLine="${readKnownLine#*$'\n'"$readKey"$'\t'}" ;;
+					*) readKnownLine="" ;;
+				esac
+				IFS=$'\t' read -r readKind readTakes readKnownDescription <<< "${readKnownLine%%$'\n'*}"
 				[ "$readHow" != "-" ] && [ -n "$readHow" ] || readHow="${readKnownDescription:--}"
 				readKind="${readKind:--}" ; readTakes="${readTakes:--}"
 			fi
@@ -296,52 +302,37 @@ case "$1" in
 		return 0
 	;;
 
-	## Takes every key out of one scope one by one; the scope stays; its row `cleared` says how many.
-	--manager-scope-clear)
-		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable clearKey clearCount=0 clearLeft=0
-		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was removed" >&2 ; set +e ; return 1 ; }
+	## Takes keys out of one scope one by one; the scope stays; the row says how many. --manager-scope-clear takes every key (row `cleared`). --manager-scope-reset takes the keys the declarations give a default, so each reads it again (row `reset`); a scope holding any key no declaration gives a default is refused and nothing is taken out.
+	--manager-scope-clear|--manager-scope-reset)
+		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable takeKey takeCount=0 takeLeft=0 takeUndeclared takeRow="cleared"
+		[ "$1" != --manager-scope-reset ] || takeRow="reset"
+		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was ${takeRow/cleared/removed}" >&2 ; set +e ; return 1 ; }
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
-		while IFS= read -r clearKey ; do
-			[ -n "$clearKey" ] || continue
-			if LocalToolsManagerScopeCall write --delete "$clearKey" > /dev/null 2>&1 ; then clearCount=$(( clearCount + 1 )) ; fi
+		if [ "$1" = --manager-scope-reset ] ; then
+			takeUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
+			if [ -n "$takeUndeclared" ] ; then
+				echo "⛔ ERROR: $MDSC_CMD $1: $2 holds ${takeUndeclared} and no declaration gives them a default -- nothing was reset. A declaration is a settings-rows.list row of an installed package, or a settings line of the agents console's digest" >&2
+				set +e ; return 1
+			fi
+		fi
+		while IFS= read -r takeKey ; do
+			[ -n "$takeKey" ] || continue
+			if LocalToolsManagerScopeCall write --delete "$takeKey" > /dev/null 2>&1 ; then takeCount=$(( takeCount + 1 )) ; fi
 		done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
-		while IFS= read -r clearKey ; do
-			[ -n "$clearKey" ] || continue
-			clearLeft=$(( clearLeft + 1 ))
+		while IFS= read -r takeKey ; do
+			[ -n "$takeKey" ] || continue
+			takeLeft=$(( takeLeft + 1 ))
 		done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
-		if [ "$clearLeft" -gt 0 ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: $clearLeft key(s) of $2 could not be removed -- $clearCount were" >&2
+		if [ "$takeLeft" -gt 0 ] ; then
+			if [ "$takeRow" = reset ] ; then
+				echo "⛔ ERROR: $MDSC_CMD $1: $takeLeft key(s) of $2 could not be taken out -- nothing was reset" >&2
+			else
+				echo "⛔ ERROR: $MDSC_CMD $1: $takeLeft key(s) of $2 could not be removed -- $takeCount were" >&2
+			fi
 			set +e ; return 1
 		fi
-		printf 'cleared\t%s\t%s\n' "$2" "$clearCount"
-		return 0
-	;;
-
-	## Takes out of one scope every key the declarations give a default, so each reads it again; a scope holding any key no declaration gives a default is refused and nothing is taken out; its row `reset` says how many.
-	--manager-scope-reset)
-		local scopeLine scopeId scopeSubsystem scopeName scopeFile scopeDeletable resetKey resetCount=0 resetLeft=0 resetUndeclared
-		[ $# -eq 2 ] || { echo "⛔ ERROR: $MDSC_CMD $1: syntax is $1 <scope-id>, got $(( $# - 1 )) argument(s) -- nothing was reset" >&2 ; set +e ; return 1 ; }
-		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
-		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
-		resetUndeclared="$( LocalToolsManagerScopeKeyNames "$scopeFile" | LocalToolsManagerScopeUndeclaredKeys | LC_ALL=C awk '{ printf "%s%s", (NR==1 ? "" : ","), $0 ; }' )"
-		if [ -n "$resetUndeclared" ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: $2 holds ${resetUndeclared} and no declaration gives them a default -- nothing was reset. A declaration is a settings-rows.list row of an installed package, or a settings line of the agents console's digest" >&2
-			set +e ; return 1
-		fi
-		while IFS= read -r resetKey ; do
-			[ -n "$resetKey" ] || continue
-			if LocalToolsManagerScopeCall write --delete "$resetKey" > /dev/null 2>&1 ; then resetCount=$(( resetCount + 1 )) ; fi
-		done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
-		while IFS= read -r resetKey ; do
-			[ -n "$resetKey" ] || continue
-			resetLeft=$(( resetLeft + 1 ))
-		done <<< "$( LocalToolsManagerScopeKeyNames "$scopeFile" )"
-		if [ "$resetLeft" -gt 0 ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $1: $resetLeft key(s) of $2 could not be taken out -- nothing was reset" >&2
-			set +e ; return 1
-		fi
-		printf 'reset\t%s\t%s\n' "$2" "$resetCount"
+		printf '%s\t%s\t%s\n' "$takeRow" "$2" "$takeCount"
 		return 0
 	;;
 
