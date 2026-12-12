@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ConfigRead.include -- the read half of the one setting reader, split from LocalTools.Config.include
+## (its write and its dispatch). A library: it defines functions and runs nothing. An internal step reads one
+## agents scope through LocalToolsConfigScopeRead -- one file read, no re-entry of the whole dispatcher, no subshell.
+##
+## LocalToolsConfigScopeRead <workspace> <scope> <--select KEY | --select --all | --select-default KEY DEFAULT | --select-all>
+## prints what the reader gives, honouring its format: KEY=value lines, `#` comments, the last line of a repeated key wins.
+##
+LocalToolsConfigScopeRead(){ ## workspace, scope, the read command and its words
+	local readFile="${1%/}/.local/.agents/$2.agent.env" readCmd="$3" readKey="${4:-}" readDefault="${5:-}"
+	local readLine readLast readFound
+	[ -f "$readFile" ] || { case "$readCmd" in --select-default) printf '%s\n' "$readDefault" ;; esac ; return 0 ; }
+	case "$readCmd" in
+		--select-all)
+			while IFS= read -r readLine || [ -n "$readLine" ] ; do
+				[ -n "$readLine" ] || continue
+				case "$readLine" in '#'*) continue ;; esac
+				case "${readLine#?}" in *=*) printf '%s\n' "$readLine" ;; esac
+			done < "$readFile"
+		;;
+		--select)
+			if [ "$readKey" = --all ] ; then
+				while IFS= read -r readLine || [ -n "$readLine" ] ; do
+					[ -n "$readLine" ] || continue
+					case "$readLine" in '#'*) continue ;; esac
+					case "${readLine#?}" in *=*) printf '%s\n' "$readLine" ;; esac
+				done < "$readFile"
+			else
+				readLast='' ; readFound=''
+				while IFS= read -r readLine || [ -n "$readLine" ] ; do
+					case "$readLine" in "$readKey="*) readLast="$readLine" ; readFound=1 ;; esac
+				done < "$readFile"
+				[ -z "$readFound" ] || printf '%s\n' "${readLast#*=}"
+			fi
+		;;
+		--select-default)
+			readLast='' ; readFound=''
+			while IFS= read -r readLine || [ -n "$readLine" ] ; do
+				case "$readLine" in "$readKey="*) readLast="$readLine" ; readFound=1 ;; esac
+			done < "$readFile"
+			if [ -n "$readFound" ] ; then printf '%s\n' "${readLast#*=}" ; else printf '%s\n' "$readDefault" ; fi
+		;;
+	esac
+	return 0
+}

@@ -274,28 +274,15 @@ LocalToolsPlacesSharedUpdate(){ ## workspace
 ## its pointer names: its own row (the name equal to its basename) as a workspace at that
 ## root, any other with kind, ceiling and path `-`.
 LocalToolsPlacesSourceRows(){ ## workspace, flags
-	local sourceWs="${1%/}" sourceFlags=" ${2:-} " sourceShared sourceLegacy sourceRoot sourceFile
+	local sourceWs="${1%/}" sourceFlags=" ${2:-} " sourceShared sourceLegacy sourceFile
 	sourceShared="$( LocalToolsPlacesSharedFile )"
 	sourceLegacy="$( LocalToolsPlacesLegacyFile )"
-	if [ -n "$sourceWs" ] && [ -r "$( LocalToolsPlacesLocalFile "$sourceWs" )" ] ; then
-		awk -F'\t' -v OFS='\t' -v root="$sourceWs" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "local" ; }' "$( LocalToolsPlacesLocalFile "$sourceWs" )"
+	sourceFile="$( LocalToolsPlacesLocalFile "$sourceWs" )"
+	if [ -n "$sourceWs" ] && [ -r "$sourceFile" ] ; then
+		awk -F'\t' -v OFS='\t' -v root="$sourceWs" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "local" ; }' "$sourceFile"
 	fi
 	if [ -r "$sourceShared" ] ; then
-		while IFS= read -r sourceRoot ; do
-			[ -n "$sourceRoot" ] || continue
-			sourceFile="$( LocalToolsPlacesLocalFile "$sourceRoot" )"
-			if [ -r "$sourceFile" ] ; then
-				awk -F'\t' -v OFS='\t' -v root="$sourceRoot" 'NF >= 5 { print $1, $2, $3, $4, root, $5, "other" ; }' "$sourceFile"
-			else
-				awk -F'\t' -v OFS='\t' -v root="$sourceRoot" '
-					NF >= 2 && $2 == root {
-						own = root ; sub( /.*\//, "", own )
-						if ( $1 == own ) print $1, "workspace", "read-write", root, root, "workspace", "other"
-						else print $1, "-", "-", "-", root, "-", "other"
-					}
-				' "$sourceShared"
-			fi
-		done <<< "$( awk -F'\t' -v ws="$sourceWs" 'NF >= 2 && $2 ~ /^\// && $2 != ws && !( $2 in seen ) { seen[$2] = 1 ; print $2 ; }' "$sourceShared" )"
+		MDAT_PLACES_WS="$sourceWs" awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/places/LocalToolsPlacesSourceRows.awk" "$sourceShared"
 	fi
 	case "$sourceFlags" in *" nolegacy "*) return 0 ;; esac
 	if [ -r "$sourceLegacy" ] && [ ! -e "$sourceLegacy.imported" ] ; then
