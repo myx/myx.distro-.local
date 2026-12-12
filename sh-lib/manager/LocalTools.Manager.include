@@ -111,11 +111,11 @@ case "$1" in
 	## The optional features of mdci-packages-myx (setup.feature-*), as `Optional Features` lists and works them (S7.25). The operations
 	## are the agents package's, which owns the features' tooling, so a console without that package beside it says so and does nothing.
 	--manager-feature-*)
-		if [ ! -f "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/manager/AgentsTools.ManagerFeature.include" ] ; then
+		if [ ! -f "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/manager/AgentsTools.ManagerFeature.decl.include" ] ; then
 			echo "$MDSC_CMD: $1: ⛔ ERROR: the feature operations need myx.distro-agents installed beside this package, and it is not -- nothing is shown" >&2
 			set +e ; return 1
 		fi
-		. "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/manager/AgentsTools.ManagerFeature.include"
+		. "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/manager/AgentsTools.ManagerFeature.decl.include"
 		return $?
 	;;
 
