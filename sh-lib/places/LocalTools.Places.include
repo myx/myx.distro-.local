@@ -110,18 +110,31 @@ LocalToolsPlacesRowsCustom(){ ## [quiet]
 	done
 }
 
-## The mkdir lock beside a registry file: ten tries a second apart. rc 1 when not taken.
+## The mkdir lock beside a registry file: bounded wait, ten tries a second apart. On expiry a
+## dead holder's lock is reclaimed and the write proceeds, saying so on stderr; a live holder
+## ends the call.
 LocalToolsPlacesLockTake(){ ## registry file
-	local takeTry=0
+	local takeTry=0 lockPid=""
 	mkdir -p "${1%/*}" || return 1
 	until mkdir "$1.lock" 2>/dev/null ; do
 		takeTry=$(( takeTry + 1 ))
-		[ "$takeTry" -lt 10 ] || return 1
+		if [ "$takeTry" -ge 10 ] ; then
+			{ IFS= read -r lockPid < "$1.lock/pid" ; } 2>/dev/null || :
+			if [ -n "$lockPid" ] && kill -0 "$lockPid" 2>/dev/null ; then
+				return 1
+			fi
+			echo "🙋 places: reclaiming a dead holder's lock: $1.lock" >&2
+			rm -rf "$1.lock" 2>/dev/null || :
+			mkdir "$1.lock" 2>/dev/null || return 1
+			printf '%s\n' "$$" > "$1.lock/pid" 2>/dev/null || :
+			return 0
+		fi
 		sleep 1
 	done
+	printf '%s\n' "$$" > "$1.lock/pid" 2>/dev/null || :
 }
 LocalToolsPlacesLockGive(){ ## registry file
-	rmdir "$1.lock" 2>/dev/null || :
+	rm -rf "$1.lock" 2>/dev/null || :
 }
 
 ## A place name: letters, digits and . _ + - only, so it never holds `@`, `:` or `/`.
