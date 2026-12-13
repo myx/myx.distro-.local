@@ -4,7 +4,7 @@
 ##
 ## LocalTools.ManagerInterface.include -- the console interface settings of the manager screen, `.local`'s own:
 ## the style it is drawn in, its mouse and the spacers of its lists, saved for the user who runs it. Declared here,
-## in the one place; the settings digest of the agents console (AgentsTools.ManagerConfig.include) expands these
+## in the one place; the settings digest of the agents console (AgentsTools.ManagerConfig.exec.include) expands these
 ## rows into its `interface` subject, which the settings screen shows and `--manager-config-set` saves a change by.
 ## A row keeps the form THE LABELS and THE CHANGEABLE SETTINGS of that file give: labels, settings, former names.
 ##
@@ -34,7 +34,7 @@ localManagerInterfaceFormer="MDLT_MANAGER_STYLE|tv=tv-system,bw=bw-system,magic=
 
 ## THE OTHER NAMES of the settings themselves: the key each one was saved under before it took its own, one
 ## `<was>=<now>` a pair. A value a user saved under the old name is still his value: the settings digest reads it
-## and reports it as the user's (AgentsTools.ManagerConfig.include), and so does `.local`'s own setting reader
+## and reports it as the user's (AgentsTools.ManagerConfig.exec.include), and so does `.local`'s own setting reader
 ## (LocalTools.Config.include), which a sibling console's start reads its screen style through. Saved under its
 ## own name, nothing is left.
 localManagerInterfaceFormerKeys="MDAT_MANAGER_STYLE=MDLT_MANAGER_STYLE,MDLT_CONSOLE_MOUSE=MDLT_MANAGER_MOUSE,MDLT_CONSOLE_SPACERS=MDLT_MANAGER_SPACERS"

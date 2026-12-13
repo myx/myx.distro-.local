@@ -10,7 +10,7 @@
 ## needed to start it. The screen reads
 ## through the dispatcher of this console's own package, the very file the user typed `--manager` on,
 ## so this console answers its own manager operations. The agents console keeps its own start
-## (AgentsTools.InternManager.include); this one is the siblings', one start, not four.
+## (AgentsTools.InternManager.exec.include); this one is the siblings', one start, not four.
 ##
 ## It hands the screen the interface style of the start, and the spacers and the mouse of the
 ## console settings it shares (`.local`'s own). The screen itself says, in one line, where it

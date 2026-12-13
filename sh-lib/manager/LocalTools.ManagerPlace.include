@@ -4,7 +4,7 @@
 ##
 ## LocalTools.ManagerPlace.include -- the --manager-place-* operations (F11.10: moved whole from myx.distro-agents, sh-lib/manager/AgentsTools.ManagerPlace.include): the places of this
 ## machine as the console shows them. Sourced from the `--manager-place-*)` arm of
-## AgentsTools.Manager.include of the agents; who may call was asked where the family is dispatched.
+## AgentsTools.Manager.exec.include of the agents; who may call was asked where the family is dispatched.
 ##
 ## A PLACE is a folder the tooling knows by a name, a workspace or a directory
 ## (LocalTools.Places.include). THE PLACES ARE READ BY THEIR OWN READER, the merged list
