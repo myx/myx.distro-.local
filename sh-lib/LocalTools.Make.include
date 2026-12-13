@@ -31,7 +31,7 @@ case "$1" in
 
 		DistroLocalTools --make-console-command --quiet
 		local distroItem distroTool distroLower makeFailed=""
-		for distroItem in "System" "Source" "Deploy" "Remote" "Agents" ; do
+		for distroItem in "System" "Source" "Deploy" "Remote" "AgentsContext" ; do
 			# each package's own dispatcher routes '--make-*' to its own '<Item>Tools.Make.include' and establishes its own MDSC_CMD
 			distroLower="$( printf '%s' "$distroItem" | tr '[:upper:]' '[:lower:]' )"
 			distroTool="$MDLT_ORIGIN/myx/myx.distro-$distroLower/sh-scripts/Distro${distroItem}Tools.fn.sh"

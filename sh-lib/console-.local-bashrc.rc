@@ -70,7 +70,7 @@ if [ -d "$MDLT_ORIGIN/myx/myx.distro-agents/sh-scripts" ] ; then
 	PATH+=":$MDLT_ORIGIN/myx/myx.distro-agents/sh-scripts"
 
 	if [ -t 0 ]; then
-		echo "LocalConsole: Type 'AgentsConsole' to start Agents Console." >&2
+		echo "LocalConsole: Type 'AgentsConsole' to start AgentsContext Console." >&2
 	fi
 
 	AgentsConsole(){

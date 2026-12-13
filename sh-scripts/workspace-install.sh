@@ -296,7 +296,7 @@ fi
 			echo
 			echo "$EXEC_CMDS"
 			echo
-			echo 'echo "✅) workspace-install: All Agents tasks done." >&2'
+			echo 'echo "✅) workspace-install: All AgentsContext tasks done." >&2'
 
 		)"
 
