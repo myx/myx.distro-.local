@@ -209,19 +209,19 @@ feature flags—that all requiring projects automatically inherit.
 	`:something` with no further `/` in that segment, retry the match against the substring
 	before the last colon.
 
-	Real example (`prv/infra/accounts-prv/group.prv-admins/project.inf`):
+	Real example (`example/infra/accounts-example/group.example-admins/project.inf`):
 
 	```
-	Name: group.prv-admins
+	Name: group.example-admins
 	Requires: \
-		accounts/user.prv-eliseeff:admins \
-		accounts/user.prv-nullbug \
+		accounts/user.example-alice:admins \
+		accounts/user.example-bob \
 		...
 	```
 
-	`accounts/user.prv-eliseeff:admins` matches `user.prv-eliseeff/project.inf`'s
-	`Provides: accounts/user.prv-eliseeff ...` — the `:admins` suffix is dropped for matching
-	purposes, it is not part of the identity. (`accounts/user.prv-nullbug`, with no colon,
+	`accounts/user.example-alice:admins` matches `user.example-alice/project.inf`'s
+	`Provides: accounts/user.example-alice ...` — the `:admins` suffix is dropped for matching
+	purposes, it is not part of the identity. (`accounts/user.example-bob`, with no colon,
 	matches directly with no fallback needed.)
 
 	This is distinct from *structured* Provides-only tokens that legitimately contain multiple
