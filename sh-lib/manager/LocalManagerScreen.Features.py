@@ -434,7 +434,7 @@ registerPlugin({
 
 registerPlugin({
     "name": "local-ai",
-    "apps": ("agents",),
+    "apps": ("agents", "local"),
     "mount": "machine",
     "root": {"id": "local-ai", "label": "Local AI"},
     "focus": {"local-ai": "featuresFocus"},
