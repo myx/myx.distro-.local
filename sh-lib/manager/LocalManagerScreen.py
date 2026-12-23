@@ -96,8 +96,7 @@ SCREEN_PARTS = os.path.join("sh-lib", "config", "screen-parts.list")
 VOCABULARY_PART = "LocalManagerScreen.Constants.py"
 
 ## A row of a package's list is a file name and, where it places a part of another package beside its own, the word
-## `before` or `after` and that part: `AgentsManagerScreen.Pending.py before LocalManagerScreen.Dashboard.py` loads the
-## Dashboard just ahead of Pending, and `AgentsManagerScreen.Tokens.py before LocalManagerScreen.Places.py` loads Places
+## `before` or `after` and that part: `AgentsManagerScreen.Tokens.py before LocalManagerScreen.Places.py` loads Places
 ## just ahead of Tokens. One row carries one of the two, never both, and the anchor sits on the row that does the placing,
 ## so a package names only parts of another package and never the other way. An anchor naming no listed part is refused by
 ## that name.

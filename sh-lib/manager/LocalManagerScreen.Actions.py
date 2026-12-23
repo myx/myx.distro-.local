@@ -6,6 +6,10 @@
 
 ## ---- the actions: a kill, a start ----
 
+## The first choice of a required list: an empty choice labelled "choose one".
+SLOT_CHOOSE_FIRST = ("", "choose one")
+
+
 ## The words of one action: its entry in CALLS with the id in its place, and after them
 ## the name of the session where one is given.
 def callWords(callName, callId="", sessionName=""):
@@ -31,6 +35,42 @@ def askCall(state, actionName, callId, words, inputText, about=None):
     told["action"] = actionName
     state.asked[key] = told
     state.answer = None
+
+
+## What `--manager-spawn-member` printed: one `spawn` row with the id of the new session, the member, the name of the session as its record keeps it and the dispatch item the start made; given back as the lines for the left pane and one line for the bottom line.
+def spawnAnswer(text, width):
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if fields[0] == "spawn" and len(fields) >= 5:
+            lines = fieldLines([
+                ("session", fields[1]),
+                ("member", fields[2]),
+                ("name", unspaced(fields[3]) or "none: it shows by its id"),
+                ("item", unspaced(fields[4])),
+            ], width)
+            return lines, "started: %s, session %s" % (fields[2], fields[1])
+    return [], "the start answered no session id"
+
+
+## `--spawn-session` output as pane lines and one bottom line.
+def startAnswer(text, name, width):
+    told = {}
+    notes = []
+    for line in text.splitlines():
+        field, equals, value = line.partition("=")
+        if equals and field in ("SESSION_ID", "ROUTINE", "MEMBERS"):
+            told[field] = value.strip()
+        elif line.strip():
+            notes.append(line.strip())
+    lines = fieldLines([
+        ("session", told.get("SESSION_ID", "")),
+        ("name", (name or "none: it shows by its id") if told.get("SESSION_ID") else ""),
+        ("routine", told.get("ROUTINE", "")),
+        ("members", ", ".join(told.get("MEMBERS", "").split())),
+    ] + [("note", note) for note in notes], width)
+    if told.get("SESSION_ID"):
+        return lines, "started: session %s%s" % (told["SESSION_ID"], ", members " + ", ".join(told["MEMBERS"].split()) if told.get("MEMBERS") else "")
+    return lines, "the start answered no session id"
 
 
 ## The answer of a start and a save, in the one shape ACTION_ANSWERS takes: the words of the call,

@@ -16,6 +16,88 @@ def absent(value):
     return "" if value == "-" else value
 
 
+## The rows of `--manager-session-kill`, plan and kill alike: field names after the row name.
+KILL_ROWS = {
+    "kill": ("session", "spawn", "member", "outcome", "status", "pids", "item"),
+    "dismiss": ("session", "question", "asker", "outcome"),
+    "close": ("session", "spawn", "member", "outcome", "item"),
+    "finish": ("session", "ended", "dismissed", "closed", "state"),
+}
+
+
+## Kill output as rows by name; other and short lines are dropped.
+def parseKillRows(text):
+    rows = dict((name, []) for name in KILL_ROWS)
+    for line in text.splitlines():
+        fields = line.split("\t")
+        names = KILL_ROWS.get(fields[0])
+        if names and len(fields) > len(names):
+            rows[fields[0]].append(dict(zip(names, fields[1:])))
+    return rows
+
+
+## The words in the end of a grant that name its session: `until session <id> ends`, and `... and session <id> runs` for one held while a board item is open.
+GRANT_SESSION = re.compile(r"session (\S+) (?:ends|runs)")
+
+
+## What `--manager-team-member-read` printed of one member: its own `member` row, `info` rows, the `bullet` rows of its basic.md, each `session` row with the member's own `run` rows in it, `grant` rows and `setting` rows.
+def parseMemberRead(text):
+    info = {"name": "", "info": [], "bullets": [], "sessions": [], "grants": [], "settings": []}
+    for line in text.split("\n"):
+        fields = line.split("\t")
+        if fields[0] == "member" and len(fields) >= 11:
+            info["name"] = fields[1]
+        elif fields[0] == "info" and len(fields) >= 3:
+            ## its description is prose; a path and a name stand as they are written
+            info["info"].append((fields[1], unspaced(fields[2]) if fields[1] == "description" else absent(fields[2])))
+        elif fields[0] == "bullet" and len(fields) >= 3:
+            info["bullets"].append((unspaced(fields[1]), unspaced(fields[2])))
+        elif fields[0] == "session" and len(fields) >= 8:
+            info["sessions"].append({"id": fields[1], "name": unspaced(fields[2]), "state": fields[3], "started": fields[4],
+                                     "stateAt": fields[5], "count": fields[6], "tally": fields[7], "runs": []})
+        elif fields[0] == "run" and len(fields) >= 12 and info["sessions"]:
+            info["sessions"][-1]["runs"].append({"session": fields[1], "spawn": fields[2], "member": fields[3],
+                                                 "status": fields[4], "live": fields[5], "state": fields[6],
+                                                 "started": fields[7], "resolved": fields[8], "host": fields[9],
+                                                 "workspace": fields[10], "activity": fields[11]})
+        elif fields[0] == "grant" and len(fields) >= 7:
+            info["grants"].append({"kind": fields[1], "access": absent(fields[2]), "target": absent(fields[3]),
+                                   "place": absent(fields[4]), "origin": absent(fields[5]).replace("_by_", " by "),
+                                   "ends": unspaced(fields[6])})
+        elif fields[0] == "setting" and len(fields) >= 5:
+            info["settings"].append({"key": fields[1], "state": fields[2], "value": absent(fields[3]),
+                                     "workspace": absent(fields[4])})
+    sessionStates = dict((held["id"], held["state"]) for held in info["sessions"])
+    for grant in info["grants"]:
+        named = GRANT_SESSION.search(grant["ends"]) if grant["kind"] == "session" else None
+        grant["sessionState"] = None if named is None or named.group(1) not in sessionStates else ("finished" if sessionStates[named.group(1)] == "finished" else "active")
+    return info
+
+
+## What `--manager-routine-frontmatter` printed of a routine, its `---` block as `fm<TAB>key<TAB>value` rows: the pairs, in
+## their order. It reads nothing itself: the rows come from the operation.
+def parseRoutineFrontmatter(text):
+    front = []
+    for line in text.split("\n"):
+        fields = line.split("\t")
+        if fields[0] == "fm" and len(fields) >= 3:
+            front.append((fields[1], fields[2] or "-"))
+    return front
+
+
+## What `--routine-stats` printed, as the rows of the runs the routines have: a dict by a routine's selector, each its one `routine` row, TAB-separated
+## (runs, succeeded, failed, running, when it last ran, how that ended, when it last succeeded, its tokens and its members). The `run history` action
+## reads every routine's rows (the manager's `--manager-stats-routines`, the Dispatcher's `--routine-stats` with no name, which never fails) and shows
+## the one row of the routine selected, so a routine with no run reads the same `no run` line as one that has, and no read fails for it.
+def parseRoutineHistory(text):
+    held = {}
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if fields[0] == "routine" and len(fields) > 1:
+            held[fields[1]] = fields
+    return held
+
+
 ## The path of the folder of the participant that the level at that path is or lies in (its `Permissions`), or None.
 def participantFolderOf(state, path):
     if any(row[0] == "checklist.md" for row in FIXED_ROWS.get(levelPattern(path), ())):

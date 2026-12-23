@@ -5,7 +5,7 @@
 ## panels, the blocks of figures with their levels and gauges, drawn for the Dashboard and for the root `Team Data` of the agents (which calls this drawing), and
 ## the root `Dashboard (Monitor)` with its submenus.
 ## A part of the manager screen (LocalManagerScreen.py of this package, sh-lib/manager), which executes it, in its own namespace, ahead
-## of the part of the sessions: the row `AgentsManagerScreen.Pending.py` of `myx.distro-agents` places it, so the Dashboard stands first in the list, when that package stands beside this one. It is plain text of
+## of the part of the sessions: the row `AgentsManagerScreen.Sessions.py` of `myx.distro-agents` places it, so the Dashboard stands first in the list, when that package stands beside this one. It is plain text of
 ## the screen and is never run by itself.
 ##
 
