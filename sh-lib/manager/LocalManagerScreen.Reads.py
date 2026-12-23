@@ -6,6 +6,39 @@
 
 ## ---- reading through operations ----
 
+## A registry value back as written text: `_` stood for whitespace, `-` for absent.
+def unspaced(value):
+    return "" if value == "-" else value.replace("_", " ")
+
+
+## A registry name, key or path: its own `_` stays, and `-` is absent.
+def absent(value):
+    return "" if value == "-" else value
+
+
+## The path of the folder of the participant that the level at that path is or lies in (its `Permissions`), or None.
+def participantFolderOf(state, path):
+    if any(row[0] == "checklist.md" for row in FIXED_ROWS.get(levelPattern(path), ())):
+        return list(path)
+    if path[-1:] == ["permissions"] and any(row[0] == "checklist.md" for row in FIXED_ROWS.get(levelPattern(path[:-1]), ())):
+        return list(path[:-1])
+    return None
+
+
+## The run of the participant whose folder is at that path: its row is in the list above it. None where there is none.
+def participantRunAt(state, folder):
+    folder = participantFolderOf(state, folder)
+    for one in (listedRows(state, folder[:-1]) if folder else None) or ():
+        if one["id"] == folder[-1] and one.get("run"):
+            return one["run"]
+    return None
+
+
+def participantValues(state, path):
+    run = participantRunAt(state, path)
+    return {"session": run["session"], "member": run["member"], "run": run["spawn"]} if run else {}
+
+
 ## The words of one read; the fill of one session's level is unfiltered, so that session stays whatever its state.
 def readWords(entry, state, values, filtered=True):
     words = list(values.get("_operation") or entry["operation"])

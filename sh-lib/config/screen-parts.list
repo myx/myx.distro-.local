@@ -22,6 +22,9 @@ LocalManagerScreen.Dialogs.py
 LocalManagerScreen.Keys.py
 LocalManagerScreen.Terminal.py
 LocalManagerScreen.Reads.py
+LocalManagerScreen.Actions.py
+LocalManagerScreen.Mouse.py
+LocalManagerScreen.Menus.py
 LocalManagerScreen.Dashboard.py
 LocalManagerScreen.Places.py
 LocalManagerScreen.Workspace.py
