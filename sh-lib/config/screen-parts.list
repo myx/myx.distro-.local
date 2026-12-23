@@ -1,8 +1,21 @@
 ## The parts of the manager screen this package contributes, in the order they load, one file name on a line.
 ## `LocalManagerScreen.Constants.py` is the screen's vocabulary and is required: a screen without it refuses to start.
+## The screen engine is here, beside the app parts of this package.
 ## A comment starts with `#`.
 
 LocalManagerScreen.Constants.py
+LocalManagerScreen.Plugins.py
+LocalManagerScreen.Looks.py
+LocalManagerScreen.Styles.py
+LocalManagerScreen.Windows.py
+LocalManagerScreen.Cells.py
+LocalManagerScreen.List.py
+LocalManagerScreen.Pane.py
+LocalManagerScreen.ViewTable.py
+LocalManagerScreen.Draw.py
+LocalManagerScreen.Dialogs.py
+LocalManagerScreen.Keys.py
+LocalManagerScreen.Terminal.py
 LocalManagerScreen.Dashboard.py
 LocalManagerScreen.Places.py
 LocalManagerScreen.Workspace.py

@@ -1,8 +1,7 @@
 ##
 ## LocalManagerScreen.Subsystems.py -- the folder `Installed Subsystems` of the root Configuration: the subsystems of the tool family, which are installed
 ## here and which are not, and the commands to install and to uninstall one.
-## A part of the manager screen (LocalManagerScreen.py of this package, sh-lib/manager), which executes it, in its own namespace,
-## after the whole of `myx.distro-agents` (the row `AgentsManagerScreen.Terminal.py` there places it), when that package stands beside this one: the first python of `.local` (F11.7 of the refactorings epic). It is plain text of the
+## A part of the manager screen (LocalManagerScreen.py of this package, sh-lib/manager), which executes it, in its own namespace: the first python of `.local` (F11.7 of the refactorings epic). It is plain text of the
 ## screen and is never run by itself. The folder is `.local`'s: the operations are `.local`'s (--manager-subsystem-list, --manager-subsystem-run, which the
 ## dispatcher of any console of the family offers), and the screen only draws them and takes the keys.
 ##
