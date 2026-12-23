@@ -191,8 +191,9 @@ def loadParts():
             if last not in loaded:
                 loadPart(folders[last], last)
                 loaded.add(last)
-    ## the folder of what the tooling sees stands after every other folder of the Configuration
-    registerDiagnostics()
+    ## the plugins a part hands in to register after every part has loaded, in their order
+    for lateRegister in PLUGIN_LATE:
+        lateRegister()
 
 
 loadParts()
