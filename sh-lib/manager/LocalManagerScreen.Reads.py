@@ -593,6 +593,18 @@ class OperationReader:
             self.ended.append({"kind": kind, "key": key, "words": list(words), "status": 127, "text": "", "said": "",
                                "error": "could not be started: no workspace to keep its output in (.local/agents/scratch)"})
             return True
+        lockFile = None
+        if kind == "sessions":
+            ## a second screen must wait for the session list it cannot share
+            try:
+                lockFile = open(os.path.join(folder, "manager-session-active-list.lock"), "a")
+                fcntl.flock(lockFile, fcntl.LOCK_EX)
+            except OSError as failure:
+                if lockFile is not None:
+                    lockFile.close()
+                self.ended.append({"kind": kind, "key": key, "words": list(words), "status": 127, "text": "", "said": "",
+                                   "error": "could not be started: %s" % failure})
+                return True
         outputFile = tempfile.TemporaryFile(dir=folder)
         errorFile = tempfile.TemporaryFile(dir=folder)
         inputFile = None
@@ -617,13 +629,15 @@ class OperationReader:
         except OSError as failure:
             outputFile.close()
             errorFile.close()
+            if lockFile is not None:
+                lockFile.close()
             self.ended.append({"kind": kind, "key": key, "words": list(words), "status": 127,
                                "text": "", "said": "", "error": "could not be started: %s" % failure})
             return True
         finally:
             if inputFile is not None:
                 inputFile.close()
-        self.running[kind] = {"key": key, "words": list(words), "process": process,
+        self.running[kind] = {"key": key, "words": list(words), "process": process, "lock": lockFile,
                               "output": outputFile, "error": errorFile}
         return True
 
@@ -639,6 +653,8 @@ class OperationReader:
             if status is None:
                 continue
             del self.running[kind]
+            if call.get("lock") is not None:
+                call["lock"].close()
             outputText = self.textOf(call["output"])
             errorText = self.textOf(call["error"])
             results.append({"kind": kind, "key": call["key"], "words": call["words"], "status": status,
@@ -729,6 +745,8 @@ class OperationReader:
                     call["process"].kill()
                 except OSError:
                     pass
+            if call.get("lock") is not None:
+                call["lock"].close()
             for kept in (call["output"], call["error"]):
                 if kept is not None:
                     kept.close()

@@ -24,6 +24,7 @@
 ##
 
 import datetime
+import fcntl
 import glob
 import hashlib
 import locale
