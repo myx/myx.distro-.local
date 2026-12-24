@@ -33,7 +33,6 @@ SUBJECT_WORDS = {
     "interface": "how this console looks, saved for the user who runs it",
     "console": "how the consoles of this workspace behave",
     "control": "how long a console waits when it asks something of a session",
-    "knowledge": "the optional vector store of what the team knows",
 }
 ## What each <source> of a line shows as; one not listed shows as printed.
 SOURCE_WORDS = {
