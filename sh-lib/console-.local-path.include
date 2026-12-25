@@ -28,3 +28,9 @@ esac
 done ; } 2> /dev/null < "${MMDAPP:-/nonexistent}/.local/distro-commands.txt" || :
 unset consolePathProject consolePathCommand consolePathFolder
 export PATH
+
+## The launchers, one file a command, written by the source-prepare builder and appended last, so a launcher fills a gap and
+## never shadows a name that already resolves. One string match, so a second sourcing adds nothing, and no process, pipe or
+## folder test stands on this call path.
+case ":$PATH:" in *":${MMDAPP:-/nonexistent}/.local/distro-command-launchers:"*) ;; *) PATH="$PATH:${MMDAPP:-/nonexistent}/.local/distro-command-launchers" ;; esac
+export PATH

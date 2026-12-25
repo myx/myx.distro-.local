@@ -9,7 +9,7 @@ BEGIN {
 	FS = "\t" ; OFS = "\t" ; ws = ENVIRON["MDAT_PLACES_WS"]
 }
 NF >= 2 && $2 ~ /^\// && $2 != ws && !( $2 in rootSeen ) { rootSeen[$2] = 1 ; rootList[++rootN] = $2 }
-NF >= 2 && $2 ~ /^\// && $2 != ws { sharedName[$2] = sharedName[$2] ( ( $2 in sharedName ) ? "\n" : "" ) $1 }
+NF >= 2 && $2 ~ /^\// && $2 != ws { if ( $2 in sharedName ) sharedName[$2] = sharedName[$2] "\n" $1 ; else sharedName[$2] = $1 }
 END {
 	for ( rootAt = 1 ; rootAt <= rootN ; rootAt++ ) {
 		rootPath = rootList[rootAt] ; rootGot = 0

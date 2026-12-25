@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerProject.include -- the --manager-project-* operations of the consoles of the family: the
+## source projects of this workspace, as the system's build sequence names them, each with the folder below the
+## workspace's source tree, and one project's own project.inf. The list is ListDistroProjects --select-all, read
+## in its order, so a console never reads the projects index file itself. It reads, and writes nothing.
+##
+
+## The source projects of this workspace, one a line, in the build sequence's own order.
+LocalToolsManagerProjectIds(){
+	## The build sequence is the system's own reader, whichever console this is served from: the local
+	## console and the remote one do not carry the system context of their own, so it is sourced here.
+	if ! type DistroSystemContext > /dev/null 2>&1 ; then
+		. "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
+	fi
+	DistroSystemContext --distro-from-source || return 1
+	Require ListDistroProjects || :
+	Distro ListDistroProjects --select-all
+}
+
+case "$1" in
+
+	## The source projects of this workspace, one a line: `project <id> <folder below the workspace>`.
+	--manager-project-list)
+		local listOp="$1" listProject listOutput="" listStatus=0
+		if [ $# -ne 1 ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $listOp: syntax is $listOp, got $(( $# - 1 )) argument(s) -- nothing is shown" >&2
+			set +e ; return 1
+		fi
+		listOutput="$( LocalToolsManagerProjectIds )" || listStatus=$?
+		if [ "$listStatus" != 0 ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $listOp: the source projects of $MMDAPP could not be read" >&2
+			set +e ; return 1
+		fi
+		while IFS= read -r listProject ; do
+			[ -n "$listProject" ] || continue
+			printf 'project\t%s\tsource/%s\n' "$listProject" "$listProject"
+		done <<< "$listOutput"
+		return 0
+	;;
+
+	## One source project's project.inf as it stands, the project named by its id in --manager-project-list.
+	--manager-project-read)
+		local readOp="$1" readProject="" readFile="" readOne readList="" readFound="" readStatus=0
+		shift
+		if [ $# -ne 1 ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $# argument(s) -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		readProject="$1"
+		readList="$( LocalToolsManagerProjectIds )" || readStatus=$?
+		if [ "$readStatus" != 0 ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: the source projects of $MMDAPP could not be read" >&2
+			set +e ; return 1
+		fi
+		while IFS= read -r readOne ; do
+			[ "$readOne" != "$readProject" ] || readFound=yes
+		done <<< "$readList"
+		if [ -z "$readFound" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: no source project of that name: $readProject -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		readFile="${MMDAPP%/}/source/$readProject/project.inf"
+		if [ ! -f "$readFile" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: the project $readProject has no project.inf: $readFile -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		cat -- "$readFile"
+		return $?
+	;;
+
+	*)
+		echo "$MDSC_CMD: ⛔ ERROR: invalid option: $1" >&2
+		set +e ; return 1
+	;;
+
+esac

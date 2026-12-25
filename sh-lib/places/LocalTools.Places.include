@@ -374,7 +374,7 @@ LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
 		[ ! -r "$rootsShared" ] || awk -F'\t' 'NF >= 2 && $2 ~ /^\// { print $2 ; }' "$rootsShared"
 	## A RUN'S SANDBOX OR A CHECK'S RIG IS NEVER A WORKSPACE: a tool or a check installed inside one may have registered it, and
 	## every reader of this list would then walk that folder as a workspace of the machine.
-	## With `with-rig`, a root in the given workspace's own rig (sh-test/<rig> under .local/agents/scratch/) is kept, never the given one.
+	## With `with-rig`, the given workspace and the other workspaces of its rig (sh-test/<rig> under .local/agents/scratch/) are kept.
 	} | MDAT_ROOTS_ASKING="$rootsFirst" LC_ALL=C awk -v rootsMode="$rootsRig" '
 		BEGIN {
 			askingRoot = ENVIRON["MDAT_ROOTS_ASKING"] ; scratchMark = "/.local/agents/scratch/" ; rigPrefix = "" ; scratchAt = index( askingRoot, scratchMark )
@@ -385,7 +385,7 @@ LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
 		}
 		{ sub( /\/+$/, "" ) ; }
 		$0 == "" || ( $0 in seenRoot ) || index( $0, "/.local/agents/spawned/" ) > 0 { next ; }
-		index( $0, scratchMark ) > 0 && ( rigPrefix == "" || $0 == askingRoot || index( $0 "/", rigPrefix ) != 1 ) { next ; }
+		index( $0, scratchMark ) > 0 && ( rigPrefix == "" || index( $0 "/", rigPrefix ) != 1 ) { next ; }
 		{ seenRoot[$0] = 1 ; print ; }'
 }
 

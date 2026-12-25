@@ -108,6 +108,19 @@ case "$1" in
 		return $?
 	;;
 
+	## The source projects of this workspace, as the system's build sequence names them, for a console's
+	## projects page.
+	--manager-project-*)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerProject.include"
+		return $?
+	;;
+
+	## The ssh deploy targets this workspace's projects declare, for the deploy console's targets page.
+	--manager-deploy-*)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploy.include"
+		return $?
+	;;
+
 	## The optional features of mdci-packages-myx (setup.feature-*), as `Optional Features` lists and works them (S7.25). The operations
 	## are the agents package's, which owns the features' tooling, so a console without that package beside it says so and does nothing.
 	--manager-feature-*)
@@ -129,7 +142,7 @@ case "$1" in
 	;;
 
 	*)
-		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-feature-* and --manager-workspace-*" >&2
+		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-project-*, --manager-deploy-*, --manager-feature-* and --manager-workspace-*" >&2
 		set +e ; return 1
 	;;
 esac
