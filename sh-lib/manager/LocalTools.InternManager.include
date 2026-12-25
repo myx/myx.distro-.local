@@ -40,7 +40,7 @@ case "$1" in
 
 		set +e
 
-		local managerConsoleApp managerScreenFile managerSpacers managerMouse managerConsolePackage managerConsoleTools
+		local managerConsoleApp managerScreenFile managerSpacers managerMouse managerSelector managerConsolePackage managerConsoleTools
 
 		## THE STYLE OF THIS START, read from .local's own setting: what the user saved in this workspace,
 		## under its own name or the one it had before, as that reader applies both. A name --style gave is
@@ -81,6 +81,12 @@ case "$1" in
 		if [ -z "${MDLT_MANAGER_MOUSE:-}" ] ; then
 			managerMouse="$( set -- --.local-config-option-select-default MDLT_MANAGER_MOUSE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
 			[ -z "$managerMouse" ] || local -x MDLT_MANAGER_MOUSE="$managerMouse"
+		fi
+
+		## The side of the list, MDLT_MANAGER_SELECTOR_SIDE, read the same way: `left` stands it on the left.
+		if [ -z "${MDLT_MANAGER_SELECTOR_SIDE:-}" ] ; then
+			managerSelector="$( set -- --.local-config-option-select-default MDLT_MANAGER_SELECTOR_SIDE "" ; . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.Config.include" 2> /dev/null < /dev/null )" || :
+			[ -z "$managerSelector" ] || local -x MDLT_MANAGER_SELECTOR_SIDE="$managerSelector"
 		fi
 
 		set -- --workspace "$MMDAPP" --tools "$managerConsoleTools" --app "$managerConsoleApp"

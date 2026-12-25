@@ -50,6 +50,7 @@ Both `--system-config-option` and `--custom-config-option` take one of:
 - `MDLT_MANAGER_STYLE` — the interface style of the manager screen, `<style>-<colours>`. Default `tv-system`. Declared with the mouse and the spacers in `sh-lib/manager/LocalTools.ManagerInterface.include`.
 - `MDLT_MANAGER_SPACERS` — the blank lines between the groups of the agents console screen's lists. `disable` turns them off. Default: on.
 - `MDLT_MANAGER_MOUSE` — the mouse of the agents console screen. `disable` leaves the mouse to the terminal, so that its own selection copies text. Default: on.
+- `MDLT_MANAGER_SELECTOR_SIDE` — the side of the manager screen that its main selector, the list, stands on. `left` stands it on the left. Default: right.
 - `MDLT_ACTIONS_SH_WRAP` — command used to wrap every action run, for remote runners or logging.
 
 

@@ -273,7 +273,7 @@ REFUSALS = {
     "open": "%s: this row has nothing to open",
     "absent": "%s: %s",
     "wrapped": "%s: the lines are wrapped, none is cut",
-    "table": "%s: the left window holds no table",
+    "table": "%s: the window beside the list holds no table",
     "listFilter": "%s: this level holds no rows to filter",
     "fullTable": "%s: this level has no full table",
 }

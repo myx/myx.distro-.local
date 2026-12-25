@@ -9,6 +9,9 @@ START_ROOT = "manuals"
 ## The setting of .local, beside MDLT_CONSOLE_HISTORY, that turns every spacer of the list off where it reads `disable`; read from the environment of the start.
 SPACERS_VARIABLE = "MDLT_MANAGER_SPACERS"
 
+## The setting of .local, beside the spacers, that stands the list, the main selector, on the left where it reads `left`, and on the right else.
+SELECTOR_SIDE_VARIABLE = "MDLT_MANAGER_SELECTOR_SIDE"
+
 ## What the root `Team Data` shows: its dashboard blocks, the figures and digest lines (subject, group, key) it reads, and `teamRig`, the one mode an operation that needs a rig is offered in (CLEANUPS).
 TEAM_DATA = {
     "blocks": ("team-data", "loop"),

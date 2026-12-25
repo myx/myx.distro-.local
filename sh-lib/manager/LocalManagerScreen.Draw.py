@@ -739,7 +739,7 @@ def drawScreen(surface, state):
     columns, lines = surface.size()
     layout = layoutOf(columns, lines, state.split)
     ## The frame is sent whole once when its shape or overlay changed, since curses may no longer know those cells.
-    shape = (columns, lines, STYLE["value"], layout["listLeft"] if layout else None)
+    shape = (columns, lines, STYLE["value"], layout["boxes"]["list"] if layout else None)
     over = ("dialog", id(state.dialog)) if state.dialog is not None else ("menu", state.menu["menu"]) if state.menu is not None else None
     if state.drawnAs is not None and (state.drawnAs[0] != shape or state.drawnAs[1] not in (None, over)):
         surface.repaint()
@@ -768,10 +768,10 @@ def drawScreen(surface, state):
     for window in WINDOWS:
         drawWindow(surface, state, layout, window)
     ## The border between the windows is the mouse's split handle, shown differently while held.
-    spot(state, layout["listLeft"], 1, 1, lines - 2, ("split",))
+    spot(state, layout["splitColumn"], 1, 1, lines - 2, ("split",))
     if state.splitHeld is not None:
         for line in range(2, lines - 2):
-            surface.put(line, layout["listLeft"], MARKS["frame"][3], REVERSE)
+            surface.put(line, layout["splitColumn"], MARKS["frame"][3], REVERSE)
     drawMenuBar(surface, state, columns)
     if state.dialog is not None:
         drawDialog(surface, state, columns, lines)
@@ -863,7 +863,7 @@ def screenTurn(surface, state, reader, now, key, idle=False):
     followSelection(state, idle)
     ## A frame is drawn only when something changed; `idle` is the running screen's ask for that, checks get every frame.
     columns, lines = surface.size()
-    shape = (columns, lines, STYLE["value"], layout["listLeft"] if layout else None)
+    shape = (columns, lines, STYLE["value"], layout["boxes"]["list"] if layout else None)
     if key is not None or results or ranChild:
         state.movedAt = now
     if (not idle or key is not None or results or ranChild or state.clock != clockWas or state.reading != readingWas

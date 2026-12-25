@@ -9,3 +9,5 @@ interface|mouse||Mouse Support||
 interface|mouse|MDLT_MANAGER_MOUSE|Mouse Support|settings|Whether the manager screen takes the mouse. Disabled, the mouse is left to the terminal, whose own selection then copies text. A change is read by the screen at its next start, for this user.
 interface|spacers||List Spacers||
 interface|spacers|MDLT_MANAGER_SPACERS|List Spacers|settings|Whether the lists of the manager screen keep a blank line between their groups. Disabled, they do not. A change is read by the screen at its next start, for this user.
+interface|selector||Selector Side||
+interface|selector|MDLT_MANAGER_SELECTOR_SIDE|Selector Side|settings|On which side of the manager screen its main selector stands, the list everything is chosen from. A change made in the screen shows at once, and is kept for this user.

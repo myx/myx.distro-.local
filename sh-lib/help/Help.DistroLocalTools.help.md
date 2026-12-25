@@ -137,6 +137,10 @@
 					The mouse of the agents console screen. `disable` leaves the mouse to the
 					terminal, so that its own selection copies text. The default is on.
 
+				MDLT_MANAGER_SELECTOR_SIDE
+					The side of the manager screen that its main selector, the list, stands on.
+					`left` stands it on the left. The default is right.
+
 				MDLT_ACTIONS_SH_WRAP
 					Shell command to wrap shell actions to execute. Allows to run actions on
 					remote runner machine or add extra logging/notification, etc...

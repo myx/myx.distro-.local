@@ -33,9 +33,10 @@ def moveSplit(state, columns, direction):
 
 ## The border between the windows is put at that column, by the mouse: the right window
 ## takes what stands from there on, within its limits, and that share of the width is kept.
+## With the list on the left, the list takes what stands before it.
 def placeSplit(state, layout, column):
     columns = layout["columns"]
-    wanted = columns - column - (0 if layout["boxes"] else 1)
+    wanted = column if layout["listLeft"] == 0 else columns - column - (0 if layout["boxes"] else 1)
     state.split = splitWidth(columns, max(1, wanted) / float(columns)) / float(columns)
     state.noticeOf = None
     state.notice = "the list takes %d of %d cells" % (splitWidth(columns, state.split), columns)
@@ -44,15 +45,16 @@ def placeSplit(state, layout, column):
 ## Where each window of WINDOWS stands at that size, by its name: its left column, its top
 ## line, its width and its height, its frame counted in. The windows fill the desktop, the
 ## lines between the menu bar and the status line: one with tenths takes them of the
-## width, on its side, and the one without takes the rest. `split` is the ratio the user
-## moved the split to, or None (splitWidth).
+## width, on its side, or on the left where the user set it so (SELECTOR_SIDE_VARIABLE), and
+## the one without takes the rest. `split` is the ratio the user moved the split to, or None
+## (splitWidth).
 def windowBoxes(columns, lines, split=None):
     boxes = {}
     left, right = 0, columns
     for window in WINDOWS:
         if "tenths" in window["place"]:
             width = splitWidth(columns, split)
-            if window["place"]["side"] == "right":
+            if window["place"]["side"] == "right" and os.environ.get(SELECTOR_SIDE_VARIABLE, "") != "left":
                 right -= width
                 boxes[window["name"]] = (right, 1, width, lines - 2)
             else:
@@ -69,7 +71,9 @@ def windowBoxes(columns, lines, split=None):
 ## with its windows, each in its frame: the list takes three tenths of the width, between
 ## a quarter and a third, and the window on the left the rest. "viewWidth" is the left
 ## window less its right border, which stands in the column "separator"; the list stands
-## from "listLeft", "listWidth" wide with its frame. Both hold as many lines as the
+## from "listLeft", "listWidth" wide with its frame. With the list on the left the two change
+## places. "splitColumn" is the border the mouse moves: the first column of the window on the
+## right, which is never a scroll bar. Both windows hold as many lines as the
 ## desktop has less their borders. "inputLine" is the line of the left window's bottom
 ## border: the line to type in is drawn there while it is open. `split` is the ratio the
 ## user moved the split between the windows to, or None: the right window then takes
@@ -85,8 +89,9 @@ def layoutOf(columns, lines, split=None):
         "lines": lines,
         "boxes": boxes,
         "viewWidth": viewWidth,
-        "separator": viewWidth,
-        "listLeft": viewWidth + 1,
+        "separator": boxes["view"][0] + viewWidth,
+        "listLeft": boxes["list"][0],
+        "splitColumn": max(boxes["list"][0], boxes["view"][0]),
         "listWidth": listWidth,
         "topLine": 0,
         "titleLine": 1,

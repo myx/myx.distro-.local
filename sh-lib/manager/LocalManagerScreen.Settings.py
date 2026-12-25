@@ -373,8 +373,8 @@ def submitSetting(state, dialog, button):
         return None
     if line["key"] == STYLE_VARIABLE:
         setStyle(value)
-    ## The mouse and the spacers are read from the environment, so it is changed here and applies at once.
-    if line["key"] in (MOUSE_VARIABLE, SPACERS_VARIABLE):
+    ## The mouse, the spacers and the side of the list are read from the environment, so it is changed here and applies at once.
+    if line["key"] in (MOUSE_VARIABLE, SPACERS_VARIABLE, SELECTOR_SIDE_VARIABLE):
         if value:
             os.environ[line["key"]] = value
         else:
