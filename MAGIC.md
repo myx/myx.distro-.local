@@ -17,7 +17,7 @@ Team-owned notes for the magic-* team. This package installs the others, so what
 
 - An install or upgrade exports `MYX_GIT_CLONE_PULL_ON_CONFLICT="discard"`. The comment beside it states the decision: local edits in an installed copy are illegal and are never kept.
 - The embedded `GitClonePull` fallback does the same. When `git pull --ff-only` fails, it lists each discarded file and commit on stderr, then runs `git reset --hard` and `git clean -fd`.
-- `--install-distro-*` always writes into `$MMDAPP/.local`. When the console runs from `source`, the tool switches `MDLT_ORIGIN` back to `.local` for the install.
+- `--install-distro-*` and `--upgrade-installed-tools` act on `$MMDAPP/.local`, whatever origin the console runs from. Each sets a local `MDLT_ORIGIN` to `.local`. The upgrade covers the toolsets installed there, and no other.
 - User-facing warning: [Installation](docs/installation.md).
 
 ## Families are packages
