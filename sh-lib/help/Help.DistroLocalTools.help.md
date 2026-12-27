@@ -28,10 +28,8 @@
 			creates the workspace `agents` data directory.
 
 		--upgrade-installed-tools
-			Upgrades the deploy, source, remote and agents toolsets to latest `master`
-			versions and exits. Each one is included when its package is present under
-			`MDLT_ORIGIN`, whether or not this workspace has it installed. `os-myx.common`
-			and `myx.distro-.local` are refreshed by every install run regardless.
+			Upgrades the toolsets installed in this workspace to the latest `master`
+			versions and exits.
 
 		--uninstall-distro-remote
 		--uninstall-distro-deploy

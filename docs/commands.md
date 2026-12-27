@@ -14,7 +14,7 @@
 	- `--install-distro-source`, `--install-distro-deploy`, `--install-distro-remote` — install a toolset into the workspace.
 	- `--install-distro-agents` — install the agent tooling and create the workspace `agents` data directory.
 	- `--install-distro-.local` — upgrade the local `.local` packages to the latest `master` version.
-	- `--upgrade-installed-tools` — upgrade the deploy, source, remote and agents toolsets to the latest `master` version, then exit.
+	- `--upgrade-installed-tools` — upgrade the toolsets installed in this workspace to the latest `master` version, then exit.
 - Embedded Python:
 	- `--install-embedded-python [--uv-version <version>] [--from-folder <folder>]` — install a pinned `uv` and a standalone CPython into `.local/embedded-python/`, then exit. It is separate from the `--install-distro-*` options and refuses systems no standalone build covers, such as FreeBSD.
 - Console and workspace setup:
@@ -31,7 +31,7 @@
 
 Any number of `--install-distro-*` options combine into one run. The tool collects them, installs them together, and exits after the last one. It rejects any other option that follows them.
 
-`--upgrade-installed-tools` includes each toolset whose package is present under `MDLT_ORIGIN`, whether or not this workspace has installed it. Every install run refreshes `os-myx.common` and `myx.distro-.local`.
+`--upgrade-installed-tools` upgrades the toolsets installed in this workspace, and no other. Every install run refreshes `os-myx.common` and `myx.distro-.local`.
 
 `--make-workspace-integrations` creates:
 

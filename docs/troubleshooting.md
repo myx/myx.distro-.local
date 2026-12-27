@@ -35,7 +35,7 @@ Update every installed toolset to its latest published version:
 
 	DistroLocalTools.fn.sh --upgrade-installed-tools
 
-The command covers each toolset whose package is present under `MDLT_ORIGIN`. To refresh only this package, use `--install-distro-.local`.
+To refresh only this package, use `--install-distro-.local`.
 
 ## A console launcher is missing or out of date
 

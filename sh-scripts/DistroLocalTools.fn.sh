@@ -275,8 +275,8 @@ DistroLocalTools(){
 				return 0
 			;;
 			--install-distro-*)
-				# update '.local' when running scripts from locally editable 'source'
-				[ "$MDLC_INMODE" != "source" ] || local MDLT_ORIGIN="$MMDAPP/.local"
+				# installs go to this workspace's own '.local', whatever origin the console runs its tools from
+				local MDLT_ORIGIN="$MMDAPP/.local"
 				local cmds
 				cmds+="$(
 					# echo '. "$( myx.common which lib/prefix )"'' ## included statically above
@@ -414,6 +414,8 @@ DistroLocalTools(){
 			;;
 			--upgrade-installed-tools)
 				shift
+				# what this workspace has installed in its own '.local', whatever origin the console runs its tools from
+				local MDLT_ORIGIN="$MMDAPP/.local"
 				DistroLocalTools $(
 					for distroItem in "deploy" "source" "remote" "agents" ; do
 						[ -d "$MDLT_ORIGIN/myx/myx.distro-$distroItem/sh-scripts" ] || continue
