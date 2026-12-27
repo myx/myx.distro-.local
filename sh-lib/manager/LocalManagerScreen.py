@@ -127,12 +127,12 @@ def screenParts(here):
     return parts
 
 
-## The compiled part of a file, kept in a scratch cache under the system temp folder: the source is parsed once, and a later
+## The compiled part of a file, kept in a scratch cache under the user's cache folder: the source is parsed once, and a later
 ## start parses a part again only where its source changed. The cache is keyed by the file's own path, its mtime and size and
 ## the running Python, so a stale or foreign cache is never read, and the source tree is never written (no __pycache__).
 def screenCompile(path):
     stat = os.stat(path)
-    cacheDir = os.path.join(tempfile.gettempdir(), "myx-distro-screen-bytecode")
+    cacheDir = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "myx-distro-screen-bytecode")
     cacheFile = os.path.join(cacheDir, hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest() + ".pyc")
     version = sys.version_info[:2]
     try:
