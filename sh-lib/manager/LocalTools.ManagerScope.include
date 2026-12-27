@@ -290,6 +290,17 @@ case "$1" in
 		scopeLine="$( LocalToolsManagerScopeFind "$1" "$2" )" || { set +e ; return 1 ; }
 		IFS=$'\t' read -r scopeId scopeSubsystem scopeName scopeFile scopeDeletable <<< "$scopeLine"
 		case "$3" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) echo "⛔ ERROR: $MDSC_CMD $1: the key given is no setting's name -- nothing was removed" >&2 ; set +e ; return 1 ;; esac
+		case "$scopeId:$3" in
+			agents:*:SPAWN_TIER_LOW|agents:*:SPAWN_TIER_NORMAL|agents:*:SPAWN_TIER_HIGH)
+				## A tier is checked and taken out in the paying workspace's scope file, where its read and its write go.
+				type AgentsToolsMemberWorkspaceSettings > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/member/AgentsTools.MemberWorkspace.Settings.decl.include"
+				AgentsToolsMemberWorkspaceSettingsConfigOptionElsewhere "$scopeName" "$3" || { set +e ; return 1 ; }
+				if [ -n "$agentsConfigOptionElsewhere" ] ; then
+					type AgentsToolsSettings > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/settings/AgentsTools.Settings.decl.include"
+					scopeFile="$( AgentsToolsSettingsScopeFile "$agentsConfigOptionElsewhere" "$scopeName" )"
+				fi
+			;;
+		esac
 		case $'\n'"$( LocalToolsManagerScopeKeyNames "$scopeFile" )"$'\n' in
 			*$'\n'"$3"$'\n'*) ;;
 			*) echo "⛔ ERROR: $MDSC_CMD $1: the scope holds no such key -- nothing was removed" >&2 ; set +e ; return 1 ;;
