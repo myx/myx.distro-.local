@@ -294,6 +294,7 @@ case "$1" in
 			agents:*:SPAWN_TIER_LOW|agents:*:SPAWN_TIER_NORMAL|agents:*:SPAWN_TIER_HIGH)
 				## A tier is checked and taken out in the paying workspace's scope file, where its read and its write go.
 				type AgentsToolsMemberWorkspaceSettings > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/member/AgentsTools.MemberWorkspace.Settings.decl.include"
+				type AgentsToolsMemberWorkspaceSettingsConfigOptionElsewhere > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/member/AgentsTools.MemberWorkspace.SettingsConfigOptionElsewhere.decl.include"
 				AgentsToolsMemberWorkspaceSettingsConfigOptionElsewhere "$scopeName" "$3" || { set +e ; return 1 ; }
 				if [ -n "$agentsConfigOptionElsewhere" ] ; then
 					type AgentsToolsSettings > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-agents/sh-lib/settings/AgentsTools.Settings.decl.include"
