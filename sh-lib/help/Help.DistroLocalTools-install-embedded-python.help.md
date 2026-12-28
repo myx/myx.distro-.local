@@ -7,7 +7,10 @@
 		`.local/embedded-python/`, for the tools that need a Python of their own. It is an operation of its own: it does
 		not combine with the `--install-distro-*` options, and it changes none of the toolsets they install.
 
-		It works on macOS and Linux, on arm64 and x86_64 (glibc and musl). On FreeBSD, and on any other system that no
+		It works on macOS and Linux, on arm64 and x86_64 (glibc and musl). On FreeBSD nothing is downloaded: the packaged
+		`uv` (`pkg install uv`) makes an environment of the host's `python3` under `.local/embedded-python/python/host`,
+		and that environment's python is printed. There `--uv-version` has no effect and `--from-folder` is refused.
+		On any other system that no
 		standalone build covers, it says why, exits non-zero and writes nothing.
 
 ##  Arguments:

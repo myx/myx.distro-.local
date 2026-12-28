@@ -6,6 +6,7 @@
 ##
 ## A pinned `uv` release and a standalone CPython, installed by that uv, in the workspace's `.local/embedded-python/`,
 ## for the tools that need a Python of their own. Sourced by the dispatcher, which hands over the arguments after the option.
+## On FreeBSD it is the packaged uv and an environment of the host's python3 instead.
 ##
 ##   uv/         the unpacked uv release (uv, uvx), its archive checked against the .sha256 published beside it
 ##   python/     UV_PYTHON_INSTALL_DIR: the standalone CPython builds
@@ -54,7 +55,7 @@ LocalToolsEmbeddedPythonFetch(){ ## url, file, what it is -- the file whole or n
 }
 
 LocalToolsEmbeddedPythonTriple(){ ## -- the target of the uv release for this machine, on standard output; where none covers it, why, rc 1
-	local system machine arch libc="gnu"
+	local system machine arch="" libc="gnu"
 	system="$( uname -s )" ; machine="$( uname -m )"
 	case "$system" in
 		Darwin)
@@ -75,7 +76,7 @@ LocalToolsEmbeddedPythonTriple(){ ## -- the target of the uv release for this ma
 			fi
 		;;
 	esac
-	LocalToolsEmbeddedPythonRefuse "$system $machine is not covered: uv and the standalone CPython builds exist for macOS and Linux on arm64 and x86_64 only, and no standalone build covers this system. Nothing was installed and nothing was written."
+	LocalToolsEmbeddedPythonRefuse "$system $machine is not covered: uv and the standalone CPython builds exist for macOS and Linux on arm64 and x86_64 only, FreeBSD takes its packaged uv, and nothing covers this system. Nothing was installed and nothing was written."
 }
 
 LocalToolsEmbeddedPythonUv(){ ## uv's arguments -- uv, run with every folder it uses named, all of them inside the embedded-python folder
@@ -120,8 +121,28 @@ LocalToolsEmbeddedPython(){ ## the arguments after the option
 	case "$uvVersion" in
 		''|*[!0-9.]*|.*|*.|*..*) LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ;;
 	esac
-	[ "$(( ${#uvVersion} - ${#uvVersion//./} ))" = 2 ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
+	[ "${uvVersion//[!.]/}" = ".." ] || { LocalToolsEmbeddedPythonRefuse "not a uv release: '$uvVersion' (it is three numbers with dots)" ; return 1 ; }
 	[ -n "$MMDAPP" ] && [ -d "$MMDAPP/.local" ] || { LocalToolsEmbeddedPythonRefuse "no workspace: MMDAPP is not set, or has no .local" ; return 1 ; }
+
+	## FreeBSD has no uv release and no standalone CPython build: its packaged uv makes an environment from the host's python3
+	case "$OSTYPE" in
+		freebsd*)
+			[ -z "$fromFolderSet" ] || { LocalToolsEmbeddedPythonRefuse "--from-folder has no use on FreeBSD: uv and Python come from its packages" ; return 1 ; }
+			command -v uv > /dev/null 2>&1 || { LocalToolsEmbeddedPythonRefuse "uv is not here, install its package: pkg install uv" ; return 1 ; }
+			command -v python3 > /dev/null 2>&1 || { LocalToolsEmbeddedPythonRefuse "python3 is not here, install its package: pkg install python3" ; return 1 ; }
+			embeddedBase="$MMDAPP/.local/embedded-python"
+			pythonExe="$embeddedBase/python/host/bin/python"
+			mkdir -p "$embeddedBase/uv" "$embeddedBase/tmp" "$embeddedBase/cache" || { LocalToolsEmbeddedPythonRefuse "cannot make $embeddedBase" ; return 1 ; }
+			ln -sf "$( command -v uv )" "$embeddedBase/uv/uv" || { LocalToolsEmbeddedPythonRefuse "cannot link uv into $embeddedBase/uv" ; return 1 ; }
+			## an environment whose host python has gone is made again
+			[ -x "$pythonExe" ] || UV_CACHE_DIR="$embeddedBase/cache" TMPDIR="$embeddedBase/tmp" \
+				"$embeddedBase/uv/uv" venv --clear --python "$( command -v python3 )" "$embeddedBase/python/host" >&2 \
+				|| { LocalToolsEmbeddedPythonRefuse "uv could not make an environment from $( command -v python3 )" ; return 1 ; }
+			echo "$MDSC_CMD: --install-embedded-python: packaged uv, and an environment of the host's python3: $pythonExe" >&2
+			printf '%s\n' "$pythonExe"
+			return 0
+		;;
+	esac
 
 	triple="$( LocalToolsEmbeddedPythonTriple )" || return 1
 	embeddedBase="$MMDAPP/.local/embedded-python"
