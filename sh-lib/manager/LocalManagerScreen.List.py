@@ -102,9 +102,9 @@ def fixedRowsHeld(state, path):
             if len(fixed) < 5 or globals()[fixed[4]](state, list(path))]
 
 
-## The rows a level always holds that work here now.
+## The rows a level always holds that work here now, each as its id, label, kind and whether it is a folder.
 def fixedRowsShown(state, path):
-    return [fixed for fixed in fixedRowsHeld(state, path) if not pathHidden(state, list(path) + [fixed[0]])]
+    return [fixed[:4] for fixed in fixedRowsHeld(state, path) if not pathHidden(state, list(path) + [fixed[0]])]
 
 
 ## The listed rows of a level in the order the user chose: by name where the level is one of ALPHABETICAL
@@ -172,14 +172,13 @@ def parseRows(readKey, text):
 def cursorOf(state, rows, height):
     cursor = state.cursors.setdefault(levelKey(state.path), {"key": None, "index": 0, "top": 0})
     index = cursor["index"]
-    ## a row asked for by its id (a link that led here, goLink): taken as soon as the level has rows, found or not
-    wanted = cursor.get("want")
-    if wanted is not None and rows:
-        cursor.pop("want")
-        for position, row in enumerate(rows):
-            if row["id"] == wanted and row["kind"] != "up":
-                cursor["key"] = rowKey(row)
-                break
+    ## a row asked for by its id (a link that led here, goLink): taken once it stands there, and given up once the list was read without it
+    if cursor.get("want") is not None:
+        wantedRow = next((row for row in rows if row["id"] == cursor["want"] and row["kind"] != "up"), None)
+        if wantedRow:
+            cursor["key"] = rowKey(wantedRow)
+        if wantedRow or listedRows(state, state.path) is not None:
+            cursor.pop("want")
     for position, row in enumerate(rows):
         if rowKey(row) == cursor["key"]:
             index = position

@@ -16,8 +16,8 @@ while true ; do case "$1" in
 			cfgSelectUserFile="$MMDAPP/.local/home/${USER:=$( id -un )}/MDLT.settings.env"
 		fi
 		# A key saved under the name it had before still reads as its own: the former names are declared beside the settings.
-		if [ -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterface.include" ] ; then
-			. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterface.include"
+		if [ -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterfaceFormerKeys.include" ] ; then
+			. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterfaceFormerKeys.include"
 			for cfgSelectPair in ${localManagerInterfaceFormerKeys//,/ } ; do
 				[ "${cfgSelectPair#*=}" != "$2" ] || cfgSelectKeys="$cfgSelectKeys ${cfgSelectPair%%=*}"
 			done

@@ -115,8 +115,75 @@ def questionLines(texts, width):
     return [lookedAt(line, spans.get(number)) for number, line in enumerate(lines)]
 
 
+## ---- the records of the asks: scope, holders, answers, quorum ----
+
+## What `--manager-pending-reply-read` with no `--id` printed: after the `store` row, an `ask <id> <status> <kind> <scope> <of> <owner> <address-to> <asked at>` row for each question, then its `holder <id> <contact id>`, `answer <id> <who> <verdict> <at>` and `quorum <id> <state> <holders> <answers>` rows. A row of another word, or short, is passed over.
+def askRecordLevels(readKey, level, text):
+    records = {}
+    rows = []
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if fields[0] == "ask" and len(fields) >= 9:
+            record = {"id": fields[1], "kind": fields[3], "scope": fields[4], "asked": fields[8], "holders": [], "answers": [], "quorum": "-"}
+            records[fields[1]] = record
+            row = newRow(fields[1], fields[1], "ask-record", False, fields)
+            row["record"] = record
+            rows.append(row)
+        elif len(fields) >= 3 and fields[1] in records:
+            record = records[fields[1]]
+            if fields[0] == "holder":
+                record["holders"].append(fields[2])
+            elif fields[0] == "answer" and len(fields) >= 4:
+                record["answers"].append("%s %s" % (fields[2], fields[3]))
+            elif fields[0] == "quorum" and len(fields) >= 5:
+                record["quorum"] = "%s %s/%s" % (fields[2], fields[4], fields[3])
+    return {level: rows}
+
+
+ROW_FORMS["ask-records"] = {"parse": askRecordLevels}
+
+
+## The filter of the records, as the box set it (submitAskFilter): the words of the read after its operation.
+def askFilterWords(state):
+    held = getattr(state, "askFilter", None) or {}
+    words = []
+    for name in ("scope", "contact", "product"):
+        if held.get(name):
+            words += ["--" + name, held[name]]
+    return words + (["--closed"] if held.get("closed") else [])
+
+
+## The records the last good read gave, or None before it has come.
+def askRecords(state):
+    rows = state.rows.get(pluginLevel("pending", "asks"))
+    return None if rows is None else [held["record"] for held in rows if held.get("record")]
+
+
+## The facts of one record, as the page of a selected ask and the table set them out.
+def askRecordFacts(record):
+    return [("scope", record["scope"]), ("holders", ", ".join(record["holders"]) or "-"),
+            ("answers", ", ".join(record["answers"]) or "-"), ("quorum", record["quorum"])]
+
+
+## The table of the records under the list of the asks: what the filter keeps, and, where it keeps none, that none meets it. Nothing before the read has come, or where no filter is set and nothing is open.
+def askRecordLines(state):
+    records = askRecords(state)
+    words = askFilterWords(state)
+    if records is None or not (records or words):
+        return []
+    heading = "Ask records, %s" % ("closed" if "--closed" in words else "open")
+    held = getattr(state, "askFilter", None) or {}
+    heading += "".join(", %s %s" % (name, held[name]) for name in ("scope", "contact", "product") if held.get(name))
+    lines = ["", looked(heading + ":", TABLE_LOOKS["heading"])]
+    if not records:
+        return lines + ["No ask record meets the filter."]
+    return lines + tableSummaryLines(state, ("SCOPE", "HOLDERS", "ANSWERS", "QUORUM", "KIND", "ASKED"),
+                                     [[value for name, value in askRecordFacts(record)] + [record["kind"], record["asked"]] for record in records],
+                                     ("key", "text", "text", "text", "enum", "text"))
+
+
 ## the selected ask for the left pane: the whole question once its own read has come, till then its first line
-def askLines(ask, width, stored=None):
+def askLines(ask, width, stored=None, record=None):
     values = ask["values"]
     kind = values.get("kind", "")
     age = ageText(askedEpoch(values), nowEpoch())
@@ -136,7 +203,7 @@ def askLines(ask, width, stored=None):
         ("asker", live + (": " + ASKER_WORDS[live] if live in ASKER_WORDS else ""), stateLook(live)),
         ("status", values.get("status", "")),
         ("item", values.get("item", "")),
-    ] + [(name, value) for name, value in ask["fields"] if name not in ASK_FIELDS_SET_OUT] + [("ask", ask["id"])], width))
+    ] + (askRecordFacts(record) if record else []) + [(name, value) for name, value in ask["fields"] if name not in ASK_FIELDS_SET_OUT] + [("ask", ask["id"])], width))
     return lines
 
 
@@ -237,13 +304,13 @@ def pendingSummary(state, path, row, form):
         return None
     asks = [held["ask"]["values"] for held in rows if held.get("ask")]
     if not asks:
-        return [looked("Nothing waits for an answer.", BOLD)]
+        return [looked("Nothing waits for an answer.", BOLD)] + askRecordLines(state)
     now = nowEpoch()
     return tableSummaryLines(state, ("AGE", "KIND", "FROM", "TO", "QUESTION"), [
         [ageText(askedEpoch(values), now) or "-", values.get("kind", "-"), values.get("owner", "-"), values.get("address-to", "-"),
          values.get("question", "") or "-"] for values in asks], ("text", "enum", "text", "text", "key"),
         icons=[ASK_KIND_MARKS.get(values.get("kind"), "") for values in asks],
-        looks=[[None, None, stateLook(MARK_GONE) if values.get("asker-live") in ASKER_GONE else None, None, None] for values in asks])
+        looks=[[None, None, stateLook(MARK_GONE) if values.get("asker-live") in ASKER_GONE else None, None, None] for values in asks]) + askRecordLines(state)
 
 
 ## ---- the pending questions: answer, reject, dismiss, link ----
@@ -485,6 +552,35 @@ def askActAnswer(text, width):
     return [line for line in text.splitlines() if line.strip()], "the operation printed no row of what it did"
 
 
+## `S`: which asks the table of records shows: a scope, a contact, a product, and the closed ones in place of the open. The list above keeps the open asks.
+def askFilterOpen(state, row):
+    held = getattr(state, "askFilter", None) or {}
+    fill = dict((name, {"value": held.get(name, "")}) for name in ("scope", "contact", "product"))
+    fill["about"] = {"lines": ["Which ask records the table shows. An empty field keeps every one."]}
+    fill["closed"] = {"options": [("closed", "Closed questions, in place of the open")], "value": ["closed"] if held.get("closed") else []}
+    openDialog(state, "ask-filter", fill)
+    return ""
+
+
+def submitAskFilter(state, dialog, button):
+    held = dict((name, dialogValue(dialog, name).strip()) for name in ("scope", "contact", "product"))
+    held["closed"] = bool(dialogValue(dialog, "closed"))
+    state.askFilter = held
+    ## what was read before does not stand for the new filter
+    state.rows.pop(pluginLevel("pending", "asks"), None)
+    state.forced.add("list:" + pluginLevel("pending", "asks"))
+    return None
+
+
+DIALOGS["ask-filter"] = {"title": "Ask records", "feeds": "askfilter",
+                         "controls": ({"name": "about", "kind": "text"},
+                                      {"name": "scope", "kind": "input", "label": "Scope: project, product, service or namespace"},
+                                      {"name": "contact", "kind": "input", "label": "Contact id"},
+                                      {"name": "product", "kind": "input", "label": "Product id"},
+                                      {"name": "closed", "kind": "checks", "label": "Show"}),
+                         "buttons": (("ok", "OK"), ("cancel", "Cancel"))}
+ACTION_HANDLERS["askfilter"] = askFilterOpen
+DIALOG_HANDLERS["ask-filter"] = submitAskFilter
 ACTION_HANDLERS["answer"] = askAnswer
 ACTION_HANDLERS["reject"] = askReject
 ACTION_HANDLERS["dismiss"] = askDismiss
@@ -509,11 +605,12 @@ DIALOG_HANDLERS["dismiss"] = submitAskAct
 def pendingFocus(state, row):
     if not row.get("ask"):
         return None
-    stamp = (row["ask"], id(state.view["info"]), state.viewWidth, int(nowEpoch() // 60))
+    record = next((held for held in askRecords(state) or () if held["id"] == row["id"]), None)
+    stamp = (row["ask"], id(state.view["info"]), record, state.viewWidth, int(nowEpoch() // 60))
     if state.view.get("askFor") == stamp:
         return None
     state.view["askFor"] = stamp
-    return askLines(row["ask"], state.viewWidth, state.view["info"])
+    return askLines(row["ask"], state.viewWidth, state.view["info"], record)
 
 
 ## the count of asks both rows show, None before it has come
@@ -526,7 +623,9 @@ def pendingCount(state):
 PENDING_READS = {
     ## every owner's asks; the member is a flag: given bare it is read as a <pending-id>
     "list:pending": {"operation": ["--read-pending-reply", "--team-member", "magic-coordinator", "--any-owner"],
-                     "rows": "pending"},
+                     "rows": "pending", "also": ("list:pending/asks",)},
+    ## the records of the asks, read by the console operation: scope, holders, answers and quorum, filtered as the box set it
+    "list:pending/asks": {"operation": ["--manager-pending-reply-read"], "rows": "ask-records", "extra": "askFilterWords"},
     ## One ask, whole: what the stores hold of it.
     "view:pending:record": {"operation": ["--read-pending-reply", "--team-member", "magic-coordinator", "{id}"],
                             "rows": "ask", "needs": "ask"},
@@ -554,6 +653,8 @@ registerPlugin({
          "views": ("pending",), "for": "a question", "on": ("pending:record",), "does": ("action", "reject"), "calls": ("reject",)},
         {"name": "dismiss", "keys": ("d",), "menu": ("question", 1), "label": "~D~ismiss", "status": "Dismiss", "window": "list",
          "views": ("pending",), "for": "a question", "on": ("pending:record",), "does": ("action", "dismiss"), "calls": ("dismiss",)},
+        {"name": "askfilter", "keys": ("S",), "menu": ("question", 2), "label": "~S~how records", "window": "list",
+         "views": ("pending",), "does": ("action", "askfilter")},
         {"name": "link", "keys": ("o",), "menu": ("question", 2), "label": "Show the ~l~ink", "status": "Link", "window": "list",
          "views": ("pending",), "for": "a question", "on": ("pending:record",), "does": ("action", "link")},
     ),

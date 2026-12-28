@@ -1,0 +1,2 @@
+## The former interface-setting names, `<was>=<now>`, one comma-separated list. A reader that resolves an old name loads this, not the whole interface declaration.
+localManagerInterfaceFormerKeys="MDAT_MANAGER_STYLE=MDLT_MANAGER_STYLE,MDLT_CONSOLE_MOUSE=MDLT_MANAGER_MOUSE,MDLT_CONSOLE_SPACERS=MDLT_MANAGER_SPACERS"

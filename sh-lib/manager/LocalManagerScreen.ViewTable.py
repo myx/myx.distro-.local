@@ -84,8 +84,10 @@ def stateLook(text):
 ## Lines `<name>  <value>` of the left pane, a block of facts: set in by a cell, the names
 ## padded to the longest of them (FACT_NAME_MOST at most) and dim, each value in the look
 ## its pair gives as a third word, where it does, and broken to the pane, going on under
-## itself. An empty value is left out.
+## itself. An empty value is left out. A value of more than FACT_BESIDE_MOST lines stands under
+## its name, over the width of the pane, where that takes fewer lines.
 FACT_NAME_MOST = 22
+FACT_BESIDE_MOST = 3
 
 
 def factLines(pairs, width):
@@ -96,6 +98,13 @@ def factLines(pairs, width):
         name = pair[0]
         parts = wrapToCells(pair[1], max(10, width - max(pad, textWidth(name)) - 4))
         at = 1 + max(pad, textWidth(name)) + 2
+        if len(parts) > FACT_BESIDE_MOST:
+            underParts = wrapToCells(pair[1], max(10, width - 4))
+            if len(underParts) + 1 < len(parts):
+                lines.append(looked(" " + name, DIM, 1))
+                for part in underParts:
+                    lines.append(looked("   " + part, PLAIN if len(pair) < 3 or pair[2] is None else pair[2], 3))
+                continue
         for number, part in enumerate(parts):
             line = Looked(" " + (name + " " * (pad - textWidth(name)) if not number else " " * max(pad, textWidth(name))) + "  " + part)
             line.looks = ([(1, textWidth(name), DIM)] if not number else []) + (
