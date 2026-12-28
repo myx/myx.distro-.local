@@ -364,7 +364,7 @@ LocalToolsPlacesMergedText(){ ## workspace, flags
 }
 
 ## Every workspace root this machine knows, one per line, each once: the given one first,
-## then the merged list's workspace rows, then every root the pointers name. `with-rig` keeps the rig's other workspaces, for a caller asking whether one is known.
+## then the merged list's workspace rows, then every root the pointers name. `with-rig` keeps the rig's other workspaces, for a caller inside a rig.
 LocalToolsPlacesWorkspaceRoots(){ ## [workspace] [with-rig]
 	local rootsFirst="${1%/}" rootsRig="${2:-}" rootsShared
 	rootsShared="$( LocalToolsPlacesSharedFile )"
