@@ -71,6 +71,7 @@ FOLDER_WORDS = {
     "top-tokens": "the sessions that spent the most tokens first",
     "active-agents": "the agents running now, each with what it is doing",
     "waiting-agents": "the agents waiting on an answer, and for how long",
+    "failed-agents": "the agents whose run failed, to look at and to start again",
     "closed-agents": "the agents whose work is done, and how it ended",
     "launch": "the starts you make by hand: a coworking, standalone, work-duty, routine or free-prompt session",
     "routines": "every routine of the team, with its state, its members and when it runs",
