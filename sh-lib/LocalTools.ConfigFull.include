@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+### in your scripts you can pull in user overrides via:
+###   if [ -f "$MMDAPP/.local/home/$(id -un)/MDLT.settings.env" ]; then
+###		. "$MMDAPP/.local/home/$(id -un)/MDLT.settings.env"
+###   fi
+###
+
+## Every other operation. `LocalTools.Config.include` answers the frequent reads and loads this file for the rest.
+while true ; do case "$1" in
+	--*-config-option)
+		local config_file config_mode
+		local cmd key val ifval curr tmp
+		local cfgLine cfgLast cfgFound
+
+		case "$1" in
+			--system-config-option)
+				config_file="$MMDAPP/.local/MDLT.settings.env"
+			;;
+			--custom-config-option)
+				config_file="$MMDAPP/.local/home/${USER:=$( id -un )}/MDLT.settings.env"
+			;;
+			--remote-config-option)
+				: ${2:?"⛔ ERROR: $1 requires remote-id argument to follow!"}
+				key="$2" ; shift
+				config_file="$MMDAPP/remote/static/${key}.remote.env"
+			;;
+			--agents-config-option)
+				: ${2:?"⛔ ERROR: $1 requires entity-id argument to follow!"}
+				key="$2" ; shift
+				config_file="$MMDAPP/.local/.agents/${key}.agent.env"
+				config_mode="660"
+			;;
+			--*-config-option)
+				echo "⛔ ERROR: unsupported config scope '$1'" >&2
+				return 1
+			;;
+		esac
+
+		cmd=$2 ; shift 2
+
+		if [ ! -f "$config_file" ] ; then
+			case "$cmd" in
+			--select|--select-all) return 0 ;;
+			--select-default) printf '%s\n' "$2" ; return 0 ;;
+			esac
+			mkdir -p "${config_file%/*}" || return 1
+			: > "$config_file"
+			if [ -n "$config_mode" ] ; then
+				chmod 770 "${config_file%/*}" || return 1
+				chmod "$config_mode" "$config_file" || return 1
+			fi
+		fi
+
+		case "$cmd" in
+		--select-all)
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				[ -n "$cfgLine" ] || continue
+				case "$cfgLine" in '#'*) continue ;; esac
+				case "${cfgLine#?}" in *=*) printf '%s\n' "$cfgLine" ;; esac
+			done < "$config_file"
+			;;
+
+		--select)
+			if [ "$1" = --all ]; then
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				[ -n "$cfgLine" ] || continue
+				case "$cfgLine" in '#'*) continue ;; esac
+				case "${cfgLine#?}" in *=*) printf '%s\n' "$cfgLine" ;; esac
+			done < "$config_file"
+			else
+			cfgLast='' ; cfgFound=''
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				case "$cfgLine" in "$1="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
+			done < "$config_file"
+			[ -z "$cfgFound" ] || printf '%s\n' "${cfgLast#*=}"
+			fi
+			shift
+			;;
+
+		--select-default)
+			key=$1; val=$2 ;
+			shift 2
+			cfgLast='' ; cfgFound=''
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				case "$cfgLine" in "$key="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
+			done < "$config_file"
+			if [ -n "$cfgFound" ] ; then
+				printf '%s\n' "${cfgLast#*=}"
+			else
+				printf '%s\n' "$val"
+			fi
+			;;
+
+		--upsert)
+			key=$1; val=$2
+			shift 2
+			(
+				tmp="$config_file.$$"
+				trap 'rm -f -- "$tmp"' EXIT
+				## Create+harden the temp file BEFORE writing content into it,
+				## so a credential-bearing scope (config_mode set) never has
+				## even a brief window where its replacement file is
+				## world-readable.
+				: > "$tmp"
+				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$key="*) ;; *) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file" >>"$tmp"
+				printf '%s=%s\n' "$key" "$val" >>"$tmp"
+				mv "$tmp" "$config_file"
+			)
+			;;
+
+		--upsert-from-stdin)
+			key=$1
+			shift
+			: ${key:?"⛔ ERROR: --upsert-from-stdin requires <key> argument to follow!"}
+			## value never touches argv; $( ) drops every trailing newline
+			val="$( cat )"
+			case "$val" in
+			"")
+				echo "⛔ ERROR: --upsert-from-stdin: empty value on stdin for key '$key'" >&2
+				set +e ; return 1
+			;;
+			esac
+			# check that value does not contains newline(s)
+			[ "${val%%$'\n'*}" = "$val" ] || {
+				echo "⛔ ERROR: --upsert-from-stdin: value for key '$key' contains a newline" >&2
+				set +e ; return 1
+			}
+			(
+				tmp="$config_file.$$"
+				trap 'rm -f -- "$tmp"' EXIT
+				## harden BEFORE content: mv carries the SOURCE file's bits
+				: > "$tmp"
+				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$key="*) ;; *) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file" >>"$tmp"
+				printf '%s=%s\n' "$key" "$val" >>"$tmp"
+				mv "$tmp" "$config_file"
+			)
+			;;
+
+		--upsert-if)
+			key=$1 ; val=$2 ; ifval=$3
+			shift 3
+			cfgLast='' ; cfgFound=''
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				case "$cfgLine" in "$key="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
+			done < "$config_file"
+			if [ -n "$cfgFound" ] ; then curr="${cfgLast#*=}" ; else curr='' ; fi
+			[ "$curr" != "$ifval" ] || (
+				tmp="$config_file.$$"
+				trap 'rm -f -- "$tmp"' EXIT
+				: > "$tmp"
+				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$key="*) ;; *) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file" >>"$tmp"
+				printf '%s=%s\n' "$key" "$val" >>"$tmp"
+				mv "$tmp" "$config_file"
+			)
+			;;
+
+		--delete)
+			key=$1
+			shift
+			(
+				tmp="$config_file.$$"
+				trap 'rm -f -- "$tmp"' EXIT
+				: > "$tmp"
+				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$key="*) ;; *) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file" >>"$tmp"
+				mv "$tmp" "$config_file"
+			)
+			;;
+
+		--delete-if)
+			key=$1 ; ifval=$2
+			shift 2
+			cfgLast='' ; cfgFound=''
+			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+				case "$cfgLine" in "$key="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
+			done < "$config_file"
+			if [ -n "$cfgFound" ] ; then curr="${cfgLast#*=}" ; else curr='' ; fi
+			[ "$curr" != "$ifval" ] || (
+				tmp="$config_file.$$"
+				trap 'rm -f -- "$tmp"' EXIT
+				: > "$tmp"
+				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$key="*) ;; *) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file" >>"$tmp"
+				mv "$tmp" "$config_file"
+			)
+			;;
+
+		*)
+			echo "⛔ ERROR: unknown config operation '$cmd'" >&2
+			set +e ; return 1
+			;;
+		esac
+
+		return 0
+		;;
+
+	*)
+		return 0
+		;;
+esac done
