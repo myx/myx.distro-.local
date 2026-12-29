@@ -217,7 +217,7 @@ case "$1" in
 
 	## The panels of one group of the Dashboard, each with its figures, as the list file of the console declares them: TAB-separated rows a screen reads; with no group the Dashboard itself (`root`), and after its panels a `group` row for each submenu that applies on this host.
 	--manager-dashboard-read)
-		local readOp="$1" readGroup="root" readName readCount readKnown="" readFound readWanted=" " readList="${managerConsoleDashboardList:-}" readKind readGroupOf readPanel readLabel readReader readInclude readNamed readWhen
+		local readOp="$1" readGroup="root" readName readCount readKnown="" readFound readWanted=" " readList="${managerConsoleDashboardList:-}" readKind readGroupOf readPanel readLabel readReader readInclude readNamed readLead readWords readWhen
 		local readPanels="" readGroups="" readTab=$'\t'
 		local dashboardRows="" dashboardCount=0 dashboardNow="" dashboardToday="" dashboardLevel="-" dashboardShare="" dashboardAge="" dashboardKept=""
 		shift
@@ -267,7 +267,7 @@ case "$1" in
 		done
 		## with no name, every panel of the group but those printed only where they are named
 		if [ $# -eq 0 ] ; then
-			while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed ; do
+			while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed readLead readWords ; do
 				[ -n "$readPanel" ] || continue
 				[ "$readNamed" = "named" ] || readWanted="$readWanted$readPanel "
 			done <<< "$readPanels"
@@ -285,13 +285,14 @@ case "$1" in
 		## Now, once for every figure of the call: seconds since 1970, and this host's date of today.
 		read -r dashboardNow dashboardToday <<< "$( date '+%s %Y-%m-%d' 2> /dev/null )" || :
 		case "$dashboardNow" in ''|*[!0-9]*) dashboardNow=0 ;; esac
-		while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed ; do
+		while IFS="$readTab" read -r readKind readGroupOf readPanel readLabel readReader readInclude readNamed readLead readWords ; do
 			[ -n "$readPanel" ] || continue
 			case "$readWanted" in *" $readPanel "*) ;; *) continue ;; esac
 			dashboardRows="" ; dashboardCount=0
 			"$readReader" || :
-			[ "$dashboardCount" -gt 0 ] || continue
+			[ "$dashboardCount" -gt 0 ] || [ "${readWords:--}" != "-" ] || continue
 			printf 'block\t%s\t%s\t%s\n%s' "$readPanel" "$readLabel" "$dashboardCount" "$dashboardRows"
+			[ -z "$readLead" ] || printf 'lead\t%s\t%s\t%s\n' "$readPanel" "$readLead" "${readWords:--}"
 		done <<< "$readPanels"
 		## The Dashboard itself ends with its submenus, each that applies on this host: how many panels it holds.
 		if [ "$readGroup" = "root" ] && [ $# -eq 0 ] ; then

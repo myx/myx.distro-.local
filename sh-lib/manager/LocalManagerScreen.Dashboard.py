@@ -30,7 +30,7 @@ def listFilterLine(state):
 
 ## What the root `Dashboard (Monitor)` shows: blocks of figures, each block and each figure
 ## as its operation prints it; the screen knows no block and no figure by its name, and
-## draws whatever comes. "block" and "figure": the names of the fields of such a row after
+## draws whatever comes. "block", "figure" and "lead": the names of the fields of such a row after
 ## the first, as the family writes them, `_` for a blank and `-` for absent; what stands
 ## after them in a row is left alone. "units": how a value shows by its unit, the name of
 ## the function that makes it short for the eye; a value of another unit shows as it is
@@ -43,6 +43,7 @@ def listFilterLine(state):
 DASHBOARD = {
     "block": ("key", "label", "figures"),
     "figure": ("block", "key", "label", "value", "unit", "level", "share"),
+    "lead": ("block", "place", "words"),
     "units": {"count": "shortCount", "bytes": "shortBytes", "seconds": "shortSpan"},
     "levels": (("ok", {"look": LEVEL_OK, "mark": "+"}),
                ("warn", {"look": LEVEL_WARN, "mark": "!"}),
@@ -56,7 +57,8 @@ DASHBOARD = {
 ## that was not printed, and a row too short to be either, is left out; what a row holds
 ## after the fields DASHBOARD names is left alone. A block shows by its label, and at the
 ## end of its line the level of its worst figure, as the operation names it, where that is
-## not the first of the levels.
+## not the first of the levels. A `lead` row gives its block the place Enter leads to and
+## the words it says while it has no figure.
 def parseBlockRows(text):
     rows = []
     byKey = {}
@@ -70,6 +72,9 @@ def parseBlockRows(text):
             rows.append(row)
         elif fields[0] == "figure" and len(fields) > len(DASHBOARD["figure"]) and fields[1] in byKey:
             byKey[fields[1]]["block"]["figures"].append(dict(zip(DASHBOARD["figure"], fields[1:])))
+        elif fields[0] == "lead" and len(fields) > len(DASHBOARD["lead"]) and fields[1] in byKey:
+            byKey[fields[1]]["link"] = fields[2]
+            byKey[fields[1]]["block"]["words"] = unspaced(fields[3])
     order = [name for name, level in DASHBOARD["levels"]]
     for row in rows:
         worst = max([order.index(figure["level"]) for figure in row["block"]["figures"] if figure["level"] in order] + [0])
@@ -142,6 +147,9 @@ def blockBox(block, width, place=None):
             filled = (share * bar + 50) // 100
             put(MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + " %3d%%" % share,
                 [(0, filled, look), (filled, bar - filled, DIM)])
+    if not block["figures"]:
+        for piece in wrapToCells(block.get("words", ""), inner):
+            put(piece)
     lines.append(frame[4] + frame[1] * max(0, width - 2) + frame[5])
     looks.append([])
     return lines, looks
@@ -270,4 +278,8 @@ registerPlugin({
         ## The blocks of one submenu, {level} being its key. Read as the Dashboard is, with the same period.
         "list:dashboard/*": {"operation": ["--manager-dashboard-read", "--group", "{level}"], "rows": "dashboard-panels", "peek": True},
     },
+    "commands": (
+        {"name": "panellead", "keys": ("ENTER",), "menu": ("view", 3), "label": "~O~pen what it counts", "status": "Open",
+         "views": ("dashboard",), "for": "a panel that leads on", "on": ("dashboard:record",), "only": True, "enters": True, "says": "open", "does": ("action", "golink")},
+    ),
 })
