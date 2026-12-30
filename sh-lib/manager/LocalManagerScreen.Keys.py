@@ -164,8 +164,8 @@ def commandSaid(command):
 
 ## Why a command does not apply now, in one line (REFUSALS), or "" where it applies. A
 ## menu shows one that does not as greyed and does not choose it, the status line leaves
-## it out, and its key does nothing: tried, by its key or by a click, it says this line in
-## the status line, and no handler is called.
+## it out, and its key does nothing: tried, by its key or by a click, it says this line
+## above the status line, and no handler is called.
 def commandRefusal(state, command):
     said = commandSaid(command)
     if commandWindow(command) not in (None, state.focus) and commandKeyNow(state, command) is None:
@@ -243,10 +243,11 @@ def commandOffered(state, command):
 ## What a command does, on the state alone. `key` is the key it came by, or None where a
 ## menu gave it.
 def runCommand(state, command, layout, key=None):
+    state.noticeNew = False
     does = command["does"]
     refusal = commandRefusal(state, command)
     if refusal:
-        ## it does not apply: nothing is done, and the status line says why
+        ## it does not apply: nothing is done, and the line above the status line says why
         state.noticeOf = None
         state.notice = refusal
         return

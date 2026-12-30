@@ -81,6 +81,16 @@ ACTION_REFUSALS = {}
 
 ## Everything the screen knows between two keys. Nothing here is the terminal's.
 class ManagerState:
+    ## What the screen said last. It is new, and drawn, until the next command or click (drawScreen).
+    @property
+    def notice(self):
+        return self.noticeText
+
+    @notice.setter
+    def notice(self, noticeText):
+        self.noticeText = noticeText
+        self.noticeNew = True
+
     def __init__(self, workspace=""):
         self.workspace = workspace
         self.clock = ""

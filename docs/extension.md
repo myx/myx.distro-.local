@@ -30,6 +30,23 @@ The manager screen is assembled from the parts each package contributes. List th
 
 These files are Python code of the screen itself, for the packages of the tooling. A tool of any other project needs none: see [Tools of a project](project-tools.md).
 
+### Bring a need to the Dashboard
+
+The box `Needs Attention` of the Dashboard shows what the parts bring to its registry `needs`. A part adds its entry in `integrates` of its `registerPlugin`: `"integrates": {"dashboard": {"needs": ({"ids": ("answers",), "from": "askedNeeds"},)}}`.
+
+- `ids` names the needs of the entry, in the order they stand.
+- `from` names a function of the screen's state. It gives a list of needs, `None` while its list is not read, or `False` where the need does not belong in this console.
+- A need holds `id`, `label`, `count` and `place`, the folder that Enter opens.
+- It may also hold `rows`, the rows it counts, `leaf`, the row to select in the folder, and `since`, the moment of the oldest in epoch seconds. `level` gives its look, and `table` a function that sets out its rows.
+- A need with `count` 0 has no line.
+
+The list a need counts is read while the Dashboard shows, by two words of its read:
+
+- `beside` names the list it is read together with, such as `list:@dashboard`.
+- `shown` names a function that says whether it is read there at all.
+
+The Dashboard asks every few seconds, so such a read is cheap, or its `period` is long.
+
 ## The `project.inf` grammar
 
 This package carries the family's `project.inf` grammar, in `sh-lib/help/Man.Project.Inf.file.help.md`. Read it before adding a directive, a line continuation or an escape.

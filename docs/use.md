@@ -48,7 +48,7 @@ With this package alone it shows:
 - `Settings` and `Scope Settings`, to read and to change.
 - `Installed Subsystems` with `Optional Features`, to install, update and remove.
 
-Source and deploy add their projects and the deploy targets. The agents add the team, its sessions, its questions and the manuals.
+Source and deploy add their projects and the deploy targets. Source also adds `Tasks and Lines` to `Workspace (System)`: what runs and what waits, the output of a task, and a key to stop one. The agents add the team, its sessions, its questions and the manuals.
 
 Keys: ENTER opens, BACKSPACE goes up, TAB changes the window, `/` filters, `m` opens the menu, `?` lists the keys, Ctrl-X leaves.
 

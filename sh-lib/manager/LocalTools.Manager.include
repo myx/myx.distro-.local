@@ -115,6 +115,12 @@ case "$1" in
 		return $?
 	;;
 
+	## The lines of tasks of this workspace, one task with its output, and the stop of one.
+	--manager-task-*)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerTask.include"
+		return $?
+	;;
+
 	## The ssh deploy targets this workspace's projects declare, for the deploy console's targets page.
 	--manager-deploy-*)
 		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploy.include"
@@ -142,7 +148,7 @@ case "$1" in
 	;;
 
 	*)
-		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-project-*, --manager-deploy-*, --manager-feature-* and --manager-workspace-*" >&2
+		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-project-*, --manager-task-*, --manager-deploy-*, --manager-feature-* and --manager-workspace-*" >&2
 		set +e ; return 1
 	;;
 esac

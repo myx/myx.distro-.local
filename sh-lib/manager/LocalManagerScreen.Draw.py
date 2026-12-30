@@ -340,7 +340,7 @@ def statusItems(state):
     return own + everywhere
 
 
-## The status line: keys that work now, as many as fit; a notice stands on the line above.
+## The status line: keys that work now, as many as fit.
 def drawStatusLine(surface, state, line, columns):
     surface.put(line, 0, " " * columns, BAR)
     reserved = 0
@@ -362,10 +362,6 @@ def drawStatusLine(surface, state, line, columns):
         key, word = items[0]
         surface.put(line, 1, key, BAR_HOT)
         surface.put(line, 2 + textWidth(key), cutToCells(word, max(1, columns - textWidth(key) - 3)), BAR)
-    ## This line is commands only; a console's child outcome is drawn on the line above, nowhere else.
-    if state.notice and line > 0 and levelPattern(state.path).startswith("consoles"):
-        surface.put(line - 1, 0, " " * columns, PLAIN)
-        surface.put(line - 1, 1, cutToCells(state.notice, max(1, columns - 2)), DIM)
 
 
 ## A title in the top border between the frame's marks; "titles" styles give it its own look, "left" sets it at TITLE_INSET.
@@ -773,6 +769,10 @@ def drawScreen(surface, state):
         for line in range(2, lines - 2):
             surface.put(line, layout["splitColumn"], MARKS["frame"][3], REVERSE)
     drawMenuBar(surface, state, columns)
+    ## What was said stands on the line above the status line, which is commands only. How a console ended stays there.
+    if state.notice and (state.noticeNew or levelPattern(state.path).startswith("consoles")):
+        surface.put(layout["bottomLine"] - 1, 0, " " * columns, PLAIN)
+        surface.put(layout["bottomLine"] - 1, 1, cutToCells(state.notice, max(1, columns - 2)), BOLD)
     if state.dialog is not None:
         drawDialog(surface, state, columns, lines)
     drawStatusLine(surface, state, layout["bottomLine"], columns)

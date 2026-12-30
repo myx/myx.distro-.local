@@ -95,6 +95,7 @@ def splitMouse(state, what, column, line, layout):
 ## selected already or the click is a double one; a half of the scroll bar pages; and the
 ## wheel moves in the window under the pointer.
 def mouseEvent(state, what, column, line, layout):
+    state.noticeNew = False
     if (what in ("press", "click", "double") and state.dialog is None and state.menu is None
             and splitMouse(state, what, column, line, layout)):
         return

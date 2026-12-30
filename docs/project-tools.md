@@ -89,7 +89,7 @@ A call that writes needs a person: the one contact with the keyword `login:<your
 
 ## What the console does not draw yet
 
-The console shows the same tools under `Tools`. It does not draw these yet: the trait `open`, and entries of a tool in its own Dashboard, Pending Questions and lists of people and products.
+The console shows the same tools under `Tools`. Inside a tool stand `What waits`, `Its dashboard` and `What it knows`, for the rows `inbox`, `dashboard` and `directory`. It does not draw these yet: the trait `open`, and entries of a tool in its own Dashboard, Pending Questions and lists of people and products.
 
 ## Planned
 
