@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# ^^^ for syntax checking in the editor only
 
-### in your scripts you can pull in user overrides via:
-###   if [ -f "$MMDAPP/.local/home/$(id -un)/MDLT.settings.env" ]; then
-###		. "$MMDAPP/.local/home/$(id -un)/MDLT.settings.env"
-###   fi
-###
 
-## Every other operation. `LocalTools.Config.include` answers the frequent reads and loads this file for the rest.
 while true ; do case "$1" in
 	--*-config-option)
 		local config_file config_mode
@@ -63,24 +56,24 @@ while true ; do case "$1" in
 			;;
 
 		--select)
-			if [ "$1" = --all ]; then
-			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
-				[ -n "$cfgLine" ] || continue
-				case "$cfgLine" in '#'*) continue ;; esac
-				case "${cfgLine#?}" in *=*) printf '%s\n' "$cfgLine" ;; esac
-			done < "$config_file"
+			if [ "$1" = --all ] ; then
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					[ -n "$cfgLine" ] || continue
+					case "$cfgLine" in '#'*) continue ;; esac
+					case "${cfgLine#?}" in *=*) printf '%s\n' "$cfgLine" ;; esac
+				done < "$config_file"
 			else
-			cfgLast='' ; cfgFound=''
-			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
-				case "$cfgLine" in "$1="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
-			done < "$config_file"
-			[ -z "$cfgFound" ] || printf '%s\n' "${cfgLast#*=}"
+				cfgLast='' ; cfgFound=''
+				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
+					case "$cfgLine" in "$1="*) cfgLast="$cfgLine" ; cfgFound=1 ;; esac
+				done < "$config_file"
+				[ -z "$cfgFound" ] || printf '%s\n' "${cfgLast#*=}"
 			fi
 			shift
 			;;
 
 		--select-default)
-			key=$1; val=$2 ;
+			key=$1; val=$2
 			shift 2
 			cfgLast='' ; cfgFound=''
 			while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
@@ -99,10 +92,6 @@ while true ; do case "$1" in
 			(
 				tmp="$config_file.$$"
 				trap 'rm -f -- "$tmp"' EXIT
-				## Create+harden the temp file BEFORE writing content into it,
-				## so a credential-bearing scope (config_mode set) never has
-				## even a brief window where its replacement file is
-				## world-readable.
 				: > "$tmp"
 				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
 				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do
@@ -117,7 +106,6 @@ while true ; do case "$1" in
 			key=$1
 			shift
 			: ${key:?"⛔ ERROR: --upsert-from-stdin requires <key> argument to follow!"}
-			## value never touches argv; $( ) drops every trailing newline
 			val="$( cat )"
 			case "$val" in
 			"")
@@ -125,7 +113,6 @@ while true ; do case "$1" in
 				set +e ; return 1
 			;;
 			esac
-			# check that value does not contains newline(s)
 			[ "${val%%$'\n'*}" = "$val" ] || {
 				echo "⛔ ERROR: --upsert-from-stdin: value for key '$key' contains a newline" >&2
 				set +e ; return 1
@@ -133,7 +120,6 @@ while true ; do case "$1" in
 			(
 				tmp="$config_file.$$"
 				trap 'rm -f -- "$tmp"' EXIT
-				## harden BEFORE content: mv carries the SOURCE file's bits
 				: > "$tmp"
 				[ -z "$config_mode" ] || chmod "$config_mode" "$tmp"
 				while IFS= read -r cfgLine || [ -n "$cfgLine" ] ; do

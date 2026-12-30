@@ -1,30 +1,43 @@
 #!/usr/bin/env bash
 # ^^^ for syntax checking in the editor only
 
-## The two most frequent reads are answered here: a tool call's agents setting, a session start's `.local` setting.
-
 case "${1:-}" in
 	--agents-config-option)
 		if [ "${3:-}" = "--select" ] && [ -n "${2:-}" ] && [ "${4:-}" != "--all" ] ; then
-			[ -f "$MMDAPP/.local/.agents/$2.agent.env" ] || return 0
 			local cfgReadText=''
-			IFS= read -r -d '' cfgReadText < "$MMDAPP/.local/.agents/$2.agent.env" || :
+			{ IFS= read -r -d '' cfgReadText < "$MMDAPP/.local/.agents/$2.agent.env" ; } 2> /dev/null || :
 			cfgReadText=$'\n'$cfgReadText
-			case "$cfgReadText" in *$'\n'"$4="*)
-				cfgReadText=${cfgReadText##*$'\n'"$4="}
-				printf '%s\n' "${cfgReadText%%$'\n'*}"
-			esac
+			if [[ "$cfgReadText" != *$'\n'"$4="* ]] ; then return 0 ; fi
+			cfgReadText=${cfgReadText##*$'\n'"$4="}
+			printf '%s\n' "${cfgReadText%%$'\n'*}"
+			return 0
+		fi
+		if [ "${3:-}" = "--select-default" ] && [ -n "${2:-}" ] ; then
+			local cfgReadText=''
+			{ IFS= read -r -d '' cfgReadText < "$MMDAPP/.local/.agents/$2.agent.env" ; } 2> /dev/null || :
+			cfgReadText=$'\n'$cfgReadText
+			if [[ "$cfgReadText" != *$'\n'"$4="* ]] ; then printf '%s\n' "${5:-}" ; return 0 ; fi
+			cfgReadText=${cfgReadText##*$'\n'"$4="}
+			printf '%s\n' "${cfgReadText%%$'\n'*}"
+			return 0
+		fi
+		if [ "${3:-}" = "--select-all" ] && [ -n "${2:-}" ] ; then
+			local cfgReadLine=''
+			[ -f "$MMDAPP/.local/.agents/$2.agent.env" ] || return 0
+			while IFS= read -r cfgReadLine || [ -n "$cfgReadLine" ] ; do
+				[ -n "$cfgReadLine" ] || continue
+				case "$cfgReadLine" in '#'*) continue ;; esac
+				case "${cfgReadLine#?}" in *=*) printf '%s\n' "$cfgReadLine" ;; esac
+			done < "$MMDAPP/.local/.agents/$2.agent.env"
 			return 0
 		fi
 	;;
 	--.local-config-option-select-default)
-		# key=$2; val=$3; shift 3
 		local cfgSelectKey="$2" cfgSelectFile cfgSelectLine cfgSelectFound=''
 		local cfgSelectUserFile='' cfgSelectPair cfgSelectKeys="$2"
 		if [ -d "$MMDAPP/.local/home" ] ; then
 			cfgSelectUserFile="$MMDAPP/.local/home/${USER:=$( id -un )}/MDLT.settings.env"
 		fi
-		# A key saved under the name it had before still reads as its own: the former names are declared beside the settings.
 		if [ -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterfaceFormerKeys.include" ] ; then
 			. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerInterfaceFormerKeys.include"
 			for cfgSelectPair in ${localManagerInterfaceFormerKeys//,/ } ; do
@@ -52,5 +65,6 @@ case "${1:-}" in
 		shift 3 ; return 0
 	;;
 esac
+
 . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.ConfigFull.include"
 return $?

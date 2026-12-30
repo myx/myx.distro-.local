@@ -27,6 +27,7 @@ Installed copies under `.local/` are distributions. An install or upgrade discar
 - [Commands](docs/commands.md) — the command reference.
 - [Formats](docs/formats.md) — file formats, directives, stages and folder layout.
 - [Extension](docs/extension.md) — adding your own members, builders, directives and commands.
+- [Tools of a project](docs/project-tools.md) — showing a tool of your own in the Manager Console and in the Hub.
 - [Examples](docs/examples.md) — worked examples from start to finish.
 - [Troubleshooting](docs/troubleshooting.md) — symptoms, causes and actions.
 

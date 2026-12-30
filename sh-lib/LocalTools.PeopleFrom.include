@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+## LocalTools.PeopleFrom.include -- the operation `--people-from [console|<package>]`: reads or changes the record `.local/people-from`,
+## the one word that says who gives the people of this workspace. Sourced from an arm of DistroLocalTools.fn.sh.
+## The name typed at a terminal is the confirmation of the owner. A program that calls this has none, so it only reads.
+local peopleFrom="" peopleWanted="${2:-}" peopleTyped=""
+case "$#:$peopleWanted" in
+	1:)
+		{ IFS= read -r peopleFrom < "$MMDAPP/.local/people-from" ; } 2> /dev/null || :
+		[ -n "$peopleFrom" ] || { echo "$MDSC_CMD: ⛔ ERROR: --people-from: no record says who gives the people of this workspace" >&2 ; set +e ; return 1 ; }
+		printf '%s\n' "$peopleFrom"
+		return 0
+	;;
+	2:|2:.*|2:*[!A-Za-z0-9._-]*|[!2]:*) echo "$MDSC_CMD: ⛔ ERROR: --people-from: syntax is [console|<package>]" >&2 ; set +e ; return 1 ;;
+esac
+[ "$peopleWanted" = console ] || [ -d "$MMDAPP/.local/myx/$peopleWanted" ] || { echo "$MDSC_CMD: ⛔ ERROR: --people-from: $peopleWanted is not installed in this workspace -- nothing was changed" >&2 ; set +e ; return 1 ; }
+[ -t 0 ] || { echo "$MDSC_CMD: ⛔ ERROR: --people-from: the owner confirms this change at a terminal -- nothing was changed" >&2 ; set +e ; return 1 ; }
+printf '%s: %s will say who may do what in this workspace. Type its name to confirm: ' "$MDSC_CMD" "$peopleWanted" >&2
+IFS= read -r peopleTyped || :
+[ "$peopleTyped" = "$peopleWanted" ] || { echo "$MDSC_CMD: ⛔ ERROR: --people-from: not confirmed -- nothing was changed" >&2 ; set +e ; return 1 ; }
+printf '%s\n' "$peopleWanted" > "$MMDAPP/.local/people-from" || { set +e ; return 1 ; }

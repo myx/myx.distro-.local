@@ -17,6 +17,9 @@
 	- `--upgrade-installed-tools` — upgrade the toolsets installed in this workspace to the latest `master` version, then exit.
 - Embedded Python:
 	- `--install-embedded-python [--uv-version <version>] [--from-folder <folder>]` — install a pinned `uv` and a standalone CPython into `.local/embedded-python/`, then exit. It is separate from the `--install-distro-*` options and refuses systems no standalone build covers, such as FreeBSD.
+- Manager Console:
+	- `--manager [--style <name>]` — open the manager screen in this terminal. [Use](use.md) says what it shows.
+	- `--people-from [console|<package>]` — print who gives the people of this workspace. With a name, change it. The name typed at a terminal confirms the change.
 - Console and workspace setup:
 	- `--make-console-command [--quiet]` — re-create `DistroLocalConsole.sh`, then exit. `--quiet` hides the usage notes.
 	- `--make-console-script` — print the console script body that `--make-console-command` uses.

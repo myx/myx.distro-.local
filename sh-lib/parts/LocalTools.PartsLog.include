@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+## LocalTools.PartsLog.include -- the log of what is done through the manager and through the parts of projects. Sourced, never run.
+## One file a month, `.local/parts/writes.<year>-<month>.log`, a row a line with a TAB between: the moment, the moment the act started, its state, the person, the role, the part, the call, whom or what it is for, and a word on it. An empty field is `-`, and so is the part where it is the manager itself.
+## An act has a line `asked` before it runs, and one after it with the same start: `done`, `waits` for others to agree, `refused` or `failed`. One that was cut off keeps the first alone.
+LocalToolsPartsLog(){ ## state, start, person, role, part, call, whom or what it is for, a word on it
+	local logMoment="$2" logField logText=""
+	[ "$1" = asked ] || logMoment="$( date -u +%Y-%m-%dT%H:%M:%SZ )"
+	for logField in "$2" "$1" "${@:3}" ; do
+		logField="${logField//[$'\t\r\n']/ }"
+		logText+=$'\t'"${logField:--}"
+	done
+	[ -d "$MMDAPP/.local/parts" ] || mkdir -p "$MMDAPP/.local/parts" || return 1
+	printf '%s\n' "$logMoment$logText" >> "$MMDAPP/.local/parts/writes.${logMoment:0:7}.log"
+}

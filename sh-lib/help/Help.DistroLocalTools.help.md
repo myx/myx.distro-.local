@@ -40,10 +40,18 @@
 			`Distro<Name>Console.sh` at the workspace root. The data of the workspace (`remote`,
 			`distro`, `source`, `agents` and the settings) is never touched. Any number of
 			`--uninstall-distro-*` options combine in one run. A toolset that is not installed is
-			refused, and nothing is removed then. `--uninstall-distro-.local` and
+			refused, and nothing is removed then. So is the one `--people-from` names. `--uninstall-distro-.local` and
 			`--uninstall-distro-system` are refused: `.local` installs the rest, and `system`
 			is shared by source and deploy and comes with either. The console's `Installed
 			Subsystems` offers these commands, and never the uninstall of its own subsystem.
+
+		--people-from [console|<package>]
+			Prints who gives the people of this workspace: `console`, or one installed package such
+			as `myx.distro-agents`. With a name it changes that. The name typed at a terminal
+			confirms the change, so a program that calls this only reads. The word stands in
+			`.local/people-from`. An `--install-distro-*` writes it where it is missing: `console`
+			where the agents have left no data, else `myx.distro-agents`. A record that stands is
+			kept. The package it names is not uninstalled before another one is named.
 
 		--install-distro-.local
 			Upgrades local .local packages with latest `master` version.

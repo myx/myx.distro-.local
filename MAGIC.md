@@ -50,3 +50,22 @@ Team-owned notes for the magic-* team. This package installs the others, so what
 
 - `DistroLocalTools.fn.sh` is the installer. It must run before any context or console exists.
 - It is the one tool that does not follow the `ListDistroDeclares.fn.sh` form. Do not add the standard validator or context block to it.
+
+## Parts of projects, and who gives the people
+
+The base holds the mechanism that shows and calls what projects bring, and names no layer that builds on it. A layer is a package that knows people, as `myx.distro-agents` does with its contacts.
+
+- `.local/people-from` holds one word: `console`, or the package that gives the people of this workspace. An install writes it only where it is missing. `--people-from` prints it, and changes it when the name is typed at a terminal. An uninstall that names that package removes nothing at all.
+- `sh-lib/parts/LocalTools.PartsAccess.include` reads the access files of the projects and answers what somebody has. Its caller gives the person, the tiers, the word for a group of projects and the state of each approval as rows. A name of a tier or of a store of a layer in this folder is a defect.
+- `sh-lib/parts/LocalTools.PartsProjects.include` says which projects wait for an approval, and `LocalTools.PartsDeclares.include` shows what one of them declares. The caller gives the declarations, the trusted projects and the approvals. The digest covers the access files and every file in the folder of a part, so a file that a script leaves there closes the project again.
+- `sh-lib/parts/LocalTools.PartsLog.include` writes one row before a write and one after it, into `.local/parts/writes.<year>-<month>.log`. A row `asked` with no second row of the same start is a write that was cut off.
+- `.local/parts/access-kept` holds each access file of a trusted project as it was last read. It counts while the file cannot be read. An approved project has no such reserve, because the kept rows are no part of what was approved.
+- `sh-test/LocalToolsPartsCheck.test.sh` runs with this package alone at its origin, so a load from another package makes it fail.
+
+## The Manager Console and the Hub show the same
+
+- The console app is one app. Its base stands here in `sh-lib/manager`, and each package adds its own screens by its `screen-parts.list`. It must open on a bare `MMDAPP`.
+- `docs/project-tools.md` is the contract for a tool of a project, and `docs/use.md` tells a user what the console shows. A change of a row, a kind or a limit changes the first in the same work.
+- One operation serves both interfaces. A step that a screen works out by itself moves into the operation before the Hub needs it.
+- `sh-lib/manager/LocalTools.ManagerManual.include` lists the commands and reads their help for the consoles local, source, deploy and remote, and for the Hub. Its list needs the system context wherever `myx.distro-system` is installed: without it the list is empty and nothing fails. `LocalToolsManagerCommandsCheck` holds both cases.
+- Planned: the list and the call of project tools, the manuals and the root `Tools` move here from `myx.distro-agents`, so that they work with no agents installed.

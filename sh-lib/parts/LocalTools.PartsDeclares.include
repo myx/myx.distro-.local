@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+## LocalTools.PartsDeclares.include -- what one project declares, for its owner to approve. Sourced, never run. The rows it gives: LocalPartsDeclares.awk.
+LocalToolsPartsDeclares(){ ## project, the declarations `<project> <word>`, the file of the rows kept at its approval, or nothing to mark every row as new
+	local declName declRest declParts="" declFiles=()
+	while read -r declName declRest ; do
+		[ "$declName" = "$1" ] || continue
+		case "$declRest" in
+			access:*) declName="" declRest="${declRest#access:}" ;;
+			part:*:*) declName="${declRest#part:}" declRest="${declRest#part:*:}/part.list" ;;
+			*) continue ;;
+		esac
+		case "$declRest" in ''|/*|*..*|*[!A-Za-z0-9._/-]*) continue ;; esac
+		declRest="$MMDAPP/source/$1/$declRest"
+		[ -f "$declRest" ] || continue
+		[ -z "$declName" ] || declParts+="$declRest"$'\t'"${declName%%:*}"$'\n'
+		declFiles+=( "$declRest" )
+	done <<< "$2"
+	PROJECT_KEPT="${3:-/dev/null}" PROJECT_PARTS="$declParts" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/parts/LocalPartsDeclares.awk" "${3:-/dev/null}" ${declFiles[@]+"${declFiles[@]}"}
+}

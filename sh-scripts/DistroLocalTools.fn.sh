@@ -277,7 +277,9 @@ DistroLocalTools(){
 			--install-distro-*)
 				# installs go to this workspace's own '.local', whatever origin the console runs its tools from
 				local MDLT_ORIGIN="$MMDAPP/.local"
-				local cmds
+				local cmds peopleFrom=console
+				## data of the agents may hold people, and a console that is named beside them would open what they closed
+				[ ! -d "$MMDAPP/.local/agents" ] && [ ! -d "$MMDAPP/.local/.agents" ] || peopleFrom=myx.distro-agents
 				cmds+="$(
 					# echo '. "$( myx.common which lib/prefix )"'' ## included statically above
 					# echo '. "$( myx.common which git/clonePull )"'' ## included statically above
@@ -359,6 +361,7 @@ DistroLocalTools(){
 								echo '[ -z "$installFailed" ] || { echo "⛔ ERROR: a clone or pull above failed" >&2 ; exit 1 ; }'
 								echo
 								echo 'DistroLocalTools --make-workspace-integrations'
+								echo '[ -f "$MMDAPP/.local/people-from" ] || echo '"$peopleFrom"' > "$MMDAPP/.local/people-from" # who gives the people of this workspace'
 							)"
 							break
 						;;
@@ -381,7 +384,14 @@ DistroLocalTools(){
 				## The mirror of --install-distro-*: the installed copy of a toolset is removed from `.local/myx`, with the console command
 				## the install made for it. The workspace's data (`source`, `distro`, `agents`, the settings) is never touched. `.local` is the
 				## base that installs the rest and `system` is shared by source and deploy: neither is uninstalled by itself.
-				local uninstallName uninstallDir uninstallLauncher
+				local uninstallName uninstallDir uninstallLauncher uninstallPeople=""
+				{ IFS= read -r uninstallPeople < "$MMDAPP/.local/people-from" ; } 2> /dev/null || :
+				case " $* " in
+					*" --uninstall-distro-${uninstallPeople#myx.distro-} "*)
+						echo "$MDSC_CMD: ⛔ ERROR: --uninstall-distro-${uninstallPeople#myx.distro-}: $uninstallPeople gives the people of this workspace. Name another with --people-from first -- nothing was removed" >&2
+						set +e ; return 1
+					;;
+				esac
 				while true ; do
 					case "$1" in
 						--uninstall-distro-remote|--uninstall-distro-deploy|--uninstall-distro-source|--uninstall-distro-agents)
@@ -423,6 +433,10 @@ DistroLocalTools(){
 					done
 				) || { set +e ; return 1 ; }
 				return 0
+			;;
+			--people-from)
+				. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/LocalTools.PeopleFrom.include"
+				return $?
 			;;
 			--install-embedded-python)
 				shift

@@ -28,6 +28,8 @@ The manager screen is assembled from the parts each package contributes. List th
 - `LocalManagerScreen.Constants.py` is the screen's vocabulary, and a screen without it refuses to start.
 - `sh-lib/manager/LocalManagerScreen.py` reads the list, and each declared part loads in the screen's own namespace.
 
+These files are Python code of the screen itself, for the packages of the tooling. A tool of any other project needs none: see [Tools of a project](project-tools.md).
+
 ## The `project.inf` grammar
 
 This package carries the family's `project.inf` grammar, in `sh-lib/help/Man.Project.Inf.file.help.md`. Read it before adding a directive, a line continuation or an escape.

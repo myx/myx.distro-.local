@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+## LocalTools.PartsAccess.include -- the answer on access: what somebody has, by the files of rows that projects declare. Sourced, never run.
+## Who that is, the tiers, the word for a group and which projects count are the caller’s to say. The rows it takes on stdin and gives, and the ACCESS_ settings that say what is asked: LocalPartsAccess.awk.
+
+## A file of rows is one a project names as `access:<file>`, or the `part.list` of a folder it names as `part:<id>:<folder>`. A project with no row of its own is read as `projects`, one that is `approved` as `limited`, after them, and any other not at all.
+## A file of the first kind that cannot be read counts as it was last read, from `.local/parts/access-kept`. The status is that of the program: 1 where the role that is asked for is not held.
+LocalToolsPartsAccess(){ ## the rows of who it is for, the declarations `<project> <word>`, the rows `<project> TAB <state>` of the projects that count only when approved, then a layer, a source and a file for each list that lies over them
+	local accessRows="$1" accessProject accessFile accessKept accessTemp="" accessLists=() accessLimited=() accessLayer
+	while read -r accessProject accessFile ; do
+		case "$accessFile" in
+			access:*) accessFile="${accessFile#access:}" ;;
+			part:*:*) accessFile="${accessFile#part:*:}/part.list" ;;
+			*) continue ;;
+		esac
+		case "$accessFile" in ''|/*|*..*|*[!A-Za-z0-9._/-]*) echo "access: $accessProject: $accessFile names no file of its project: passed over" >&2 ; continue ;; esac
+		case $'\n'"$3" in
+			*$'\n'"$accessProject"$'\t'approved$'\t'*) accessLayer=limited ;;
+			*$'\n'"$accessProject"$'\t'*) continue ;;
+			*) accessLayer=projects ;;
+		esac
+		accessKept="$MMDAPP/.local/parts/access-kept/${accessProject//\//.}.${accessFile//\//.}" accessFile="$MMDAPP/source/$accessProject/$accessFile"
+		if [ ! -r "$accessFile" ] ; then
+			## the kept rows are no part of what was approved
+			[ "$accessLayer" = projects ] && [ -r "$accessKept" ] || { echo "access: $accessProject: ${accessFile#"$MMDAPP/source/$accessProject/"} cannot be read: passed over" >&2 ; continue ; }
+			echo "access: $accessProject: ${accessFile#"$MMDAPP/source/$accessProject/"} cannot be read: its last good rows count" >&2 ; accessFile="$accessKept"
+		elif [ ! "$accessKept" -nt "$accessFile" ] ; then
+			mkdir -p "${accessKept%/*}" && accessTemp="$( mktemp "$accessKept.XXXXXX" )" && cat "$accessFile" > "$accessTemp" && mv -f "$accessTemp" "$accessKept" || { [ -z "$accessTemp" ] || rm -f -- "$accessTemp" ; accessTemp="" ; echo "access: $accessProject: the rows cannot be kept for later" >&2 ; }
+		fi
+		accessRows+=$'\n'"layer"$'\t'"$accessLayer"$'\t'"$accessProject"$'\t'"$accessFile"
+		if [ "$accessLayer" = projects ] ; then accessLists+=( "$accessFile" ) ; else accessLimited+=( "$accessFile" ) ; fi
+	done <<< "$2"
+	## a name is declared first by a project that is not limited
+	accessLists+=( ${accessLimited[@]+"${accessLimited[@]}"} )
+	shift 3
+	while [ "$#" -ge 3 ] ; do
+		accessRows+=$'\n'"layer"$'\t'"$1"$'\t'"$2"$'\t'"$3"
+		accessLists+=( "$3" )
+		shift 3
+	done
+	LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/parts/LocalPartsAccess.awk" - ${accessLists[@]+"${accessLists[@]}"} <<< "$accessRows"
+}

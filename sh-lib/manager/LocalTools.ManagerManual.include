@@ -88,15 +88,19 @@ case "$1" in
 			listPath="$listPath:$listHere/myx.distro-$listItem/sh-scripts"
 		done
 		listPath="${listPath#:}"
-		## the index's folders, as its reader appends them to a PATH that holds the family's
-		listPath="$listPath$( PATH="$listPath:/usr/bin:/bin" Distro --shell-path-append )"
+		## the index's folders, as its reader appends them to a PATH that holds the family's. The reader is of the
+		## system package, and a workspace without it has no commands of projects
+		if [ -d "$listHere/myx.distro-system" ] ; then
+			type DistroSystemContext > /dev/null 2>&1 || . "$listHere/myx.distro-system/sh-lib/SystemContext.include"
+			listPath="$listPath$( PATH="$listPath:/usr/bin:/bin" Distro --shell-path-append )"
+		fi
 		{
 			for listItem in .local system deploy source remote agents ; do
 				[ -d "$listHere/myx.distro-$listItem/sh-scripts" ] || continue
 				find "$listHere/myx.distro-$listItem/sh-scripts" -type f -name '*.fn.sh' \
 					| sed -E "s:^$listHere/myx.distro-(.local|system|deploy|source|remote|agents)/sh-scripts/::g"
 			done
-			PATH="$listPath:/usr/bin:/bin" Distro --shell-path-append --completion
+			[ ! -d "$listHere/myx.distro-system" ] || PATH="$listPath:/usr/bin:/bin" Distro --shell-path-append --completion
 		} | sort -u | (
 			PATH="$listPath"
 			hash -r

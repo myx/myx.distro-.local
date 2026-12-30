@@ -2,9 +2,9 @@
 # ^^^ for syntax checking in the editor only
 
 ##
-## console-.local-path.include -- the command path of the agents' execute (DistroAgentsTools --intern-mcp-execute) and of the
-## harness Bash tool: myx.common first, the family's own sh-scripts, then every command folder the prepared index names. The
-## consoles keep their own path lines in their rc files, as they always had: this include is the two readers' and nobody else's.
+## console-.local-path.include -- the command path of the agents' execute (DistroAgentsTools --intern-mcp-execute), the harness
+## Bash tool, and the source and deploy consoles, which keep their own family path lines and take the rest from here: myx.common
+## first, the family's own sh-scripts, then every command folder the prepared index names.
 ##
 ## ON A CALL PATH, SO: no process is started, no folder and no file is tested. A folder that is not there costs a PATH lookup
 ## nothing, so every folder is appended as it is. The project commands come from the prepared index,

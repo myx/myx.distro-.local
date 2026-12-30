@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+## LocalTools.PartsProjects.include -- which projects count only while approved, and whether each is, for its declarations and files as they are. Sourced, never run.
+## A project of `myx/myx.` needs no approval, nor does one its caller trusts. Which those are, and the approvals, are the caller’s to say.
+## An approval is a row `<project> <digest> <who> <date-time>`, a TAB between. The digest: LocalPartsDigest.py.
+
+## Fills the variable with a row a project that needs an approval, a TAB between: `<project> <approved|waiting|changed> <digest now> <who> <date-time>`. rc 1 where the files cannot be read.
+LocalToolsPartsProjects(){ ## name of the variable, the declarations `<project> <word>`, the trusted projects with a space on each side, the approvals, `say` for a reader who says each project that is passed over
+	local projName projRest projWanted="" projStates="" projDigest projApproved projWho projWhen projState
+	while read -r projName projRest ; do
+		case "$projName" in myx/myx.*) continue ;; esac
+		case "$3" in *" $projName "*) continue ;; esac
+		case "$projRest" in
+			access:*) projWanted+="$projName"$'\t'"$projRest"$'\t'"${projRest#access:}"$'\n' ;;
+			part:*:*) projWanted+="$projName"$'\t'"$projRest"$'\t'"${projRest#part:*:}"$'\n' ;;
+		esac
+	done <<< "$2"
+	if [ -n "$projWanted" ] ; then
+		projWanted="$( python3 -I -B "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/parts/LocalPartsDigest.py" "$MMDAPP/source" <<< "$projWanted" )" || return 1
+		while IFS=$'\t' read -r projName projDigest ; do
+			projState=waiting projWho="" projWhen=""
+			case $'\n'"$4" in
+				*$'\n'"$projName"$'\t'*)
+					projApproved=$'\n'"$4" ; projApproved="${projApproved##*$'\n'"$projName"$'\t'}"
+					IFS=$'\t' read -r projApproved projWho projWhen <<< "${projApproved%%$'\n'*}"
+					projState=changed
+					[ "$projApproved" != "$projDigest" ] || projState=approved
+				;;
+			esac
+			projStates+="$projName"$'\t'"$projState"$'\t'"$projDigest"$'\t'"$projWho"$'\t'"$projWhen"$'\n'
+			[ -z "${5:-}" ] || [ "$projState" = approved ] || echo "access: $projName: waits for the approval of the owner: passed over" >&2
+		done <<< "$projWanted"
+	fi
+	printf -v "$1" '%s' "$projStates"
+}
