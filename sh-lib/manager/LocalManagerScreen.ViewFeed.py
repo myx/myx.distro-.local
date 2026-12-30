@@ -26,15 +26,15 @@ def unescaped(value):
     return "".join(out)
 
 
-## A count for the eye: 414, 308K, 42.8M, and 123M where the point would make the figure wider
+## A count for the eye: 414, 308K, 42.8M, 37.6G, and 123M where the point would make the figure wider
 ## than the column it stands in: three digits before the point drop the point.
 def shortCount(value):
     if not value.isdigit():
         return value
     number = int(value)
     if number >= 999500:
-        millions = number / 1000000.0
-        return "%dM" % int(millions + 0.5) if millions >= 99.95 else "%.1fM" % millions
+        unit, amount = ("G", number / 1000000000.0) if number >= 999500000 else ("M", number / 1000000.0)
+        return "%d%s" % (int(amount + 0.5), unit) if amount >= 99.95 else "%.1f%s" % (amount, unit)
     if number >= 1000:
         return "%dK" % int(number / 1000.0 + 0.5)
     return str(number)

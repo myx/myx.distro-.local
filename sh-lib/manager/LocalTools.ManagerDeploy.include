@@ -13,7 +13,7 @@ case "$1" in
 	## The ssh deploy targets of this workspace, one a line: `deploy-target <project> <target> <ssh options...>`;
 	## then `deploy-last <project> <way> <state> <moment> <by>` for each project that was deployed from here.
 	--manager-deploy-target-list)
-		local listOp="$1" listOutput="" listRuns="" listStatus=0
+		local listOp="$1" listOutput="" listRuns="" listProjects="" listScan="" listSourceChanged="" listStatus=0
 		if [ $# -ne 1 ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $listOp: syntax is $listOp, got $(( $# - 1 )) argument(s) -- nothing is shown" >&2
 			set +e ; return 1
@@ -34,6 +34,17 @@ case "$1" in
 			echo "⛔ ERROR: $MDSC_CMD $listOp: the ssh targets of $MMDAPP could not be read" >&2
 			set +e ; return 1
 		fi
+		if [ -n "$listOutput" ] ; then
+			listProjects="$( printf '%s\n' "$listOutput" | LC_ALL=C awk 'NF >= 2 { print $1 }' | LC_ALL=C sort -u )"
+			listScan="$( bash "$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts/DistroSourcePrepare.fn.sh" --scan-source-changes 2> /dev/null )" || {
+				echo "⛔ ERROR: $MDSC_CMD $listOp: the differences between the source and what was ingested could not be read" >&2
+				set +e ; return 1
+			}
+			listSourceChanged="$( printf '%s\n' "$listScan" | DEPLOY_TARGET_PROJECTS="$listProjects" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeploySourceChanged.awk" )" || {
+				echo "⛔ ERROR: $MDSC_CMD $listOp: which projects have source beyond the ingest could not be read" >&2
+				set +e ; return 1
+			}
+		fi
 		## the deploys that were started here, where the runner of tasks is installed
 		if [ -f "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" ] ; then
 			listRuns="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" --task-list )" \
@@ -50,6 +61,7 @@ case "$1" in
 				printf "deploy-target\t%s\t%s\t%s\n", listProject, listTarget, listRest
 			}'
 		[ -z "$listRuns" ] || printf '%s\n' "$listRuns"
+		[ -z "$listSourceChanged" ] || printf '%s\n' "$listSourceChanged"
 		return 0
 	;;
 
@@ -58,7 +70,7 @@ case "$1" in
 	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys.
 	## `DeployProjectSsh --print-*` is no reader for a console: it makes the output folder of the project.
 	--manager-deploy-project-read)
-		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
+		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
 		local readTargets="" readTargetProject="" readTargetName="" readTargetOptions="" readTargetHome="" readTargetState="" readKeyName="" readKeyRow=""
 		if [ $# -ne 2 ] || [ -z "$readProject" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $(( $# - 1 )) argument(s) -- nothing is read" >&2
@@ -140,6 +152,18 @@ case "$1" in
 		## the digest of the rows of the project, which a start names; the scripts and the deploys are no part of it
 		case $'\n'"$readRows" in
 			*$'\n'deploy-host$'\t'*)
+				readScan="$( bash "$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts/DistroSourcePrepare.fn.sh" --scan-source-changes 2> /dev/null )" || {
+					echo "⛔ ERROR: $MDSC_CMD $readOp: the differences between the source and what was ingested could not be read -- nothing is read" >&2
+					set +e ; return 1
+				}
+				readNotIngested="$( printf '%s\n' "$readScan" | LC_ALL=C awk -v sourcePrefix="$readProject/" '
+					substr($1, 2, 1) == "f" {
+						scanPath = $0 ; sub(/^[^ ]+ +/, "", scanPath)
+						if (index(scanPath, sourcePrefix) == 1) print "deploy-not-ingested\t" substr(scanPath, length(sourcePrefix) + 1)
+					}' )" || {
+					echo "⛔ ERROR: $MDSC_CMD $readOp: what the source holds beyond the ingest could not be read -- nothing is read" >&2
+					set +e ; return 1
+				}
 				if [ -f "$readSnapshot" ] ; then
 					readChanges="$( printf '%s\n' "$readRows" | DEPLOY_SNAPSHOT="$readSnapshot" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployChanges.awk" )" || {
 						echo "⛔ ERROR: $MDSC_CMD $readOp: the plan of its last deploy could not be read -- nothing is read" >&2
@@ -163,6 +187,7 @@ case "$1" in
 				else
 					printf 'deploy-compare\tnone\n'
 				fi
+				[ -z "$readNotIngested" ] || printf '%s\n' "$readNotIngested"
 				readFile="$( printf '%s\n' "$readRows" | cksum )" && printf 'deploy-plan\t%s\n' "${readFile/ /-}"
 			;;
 		esac

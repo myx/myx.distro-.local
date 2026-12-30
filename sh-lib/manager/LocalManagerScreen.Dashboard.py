@@ -94,7 +94,8 @@ def figureValue(figure):
 ## a line a figure, its label at the left and its value at the right, in the look of its
 ## level; where the style has no colours the mark of the level stands ahead of the value.
 ## A figure that is a share has a bar and its hundredths after its value, or, where they
-## do not fit beside it, a bar of its own under it, as wide as the box. A value too long
+## do not fit beside it, a bar of its own under it, as wide as the box. A share past 100
+## keeps its number beside a full bar. A value too long
 ## to stand beside its label stands under it, at the right; one longer than a line stands
 ## there whole, from the left, on as many lines as it takes. `place` is the rule of the locations for a value, where the view takes it: the
 ## key of a location in a value then stands in its own look, while the value is whole.
@@ -120,10 +121,11 @@ def blockBox(block, width, place=None):
         if level and level["mark"] and not STYLE["colours"]:
             keys = [(start + textWidth(level["mark"]) + 1, cells, keyLook) for start, cells, keyLook in keys]
             value = level["mark"] + " " + value
-        share = min(100, int(figure["share"])) if figure["share"].isdigit() else None
-        bar = min(DASHBOARD["bar"], inner - 5)
-        beside = share is not None and bar > 0 and textWidth(name) + 2 + textWidth(value) + bar + 6 <= inner
-        room = inner - (bar + 6 if beside else 0)
+        share = int(figure["share"]) if figure["share"].isdigit() else None
+        shareText = "" if share is None else " %3d%%" % share
+        bar = min(DASHBOARD["bar"], inner - len(shareText))
+        beside = share is not None and bar > 0 and textWidth(name) + 2 + textWidth(value) + bar + 1 + len(shareText) <= inner
+        room = inner - (bar + 1 + len(shareText) if beside else 0)
         if textWidth(name) + 2 + textWidth(value) > room:
             ## the value under its label: at the right, or whole on its own lines
             put(name)
@@ -138,14 +140,14 @@ def blockBox(block, width, place=None):
             spans = [(valueAt, textWidth(value), look)] + [(valueAt + start, cells, keyLook) for start, cells, keyLook in keys]
             body = cutToCells(name, valueAt) + value
             if beside:
-                filled = (share * bar + 50) // 100
-                body += " " + MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + " %3d%%" % share
+                filled = min(bar, (share * bar + 50) // 100)
+                body += " " + MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + shareText
                 spans += [(room + 1, filled, look), (room + 1 + filled, bar - filled, DIM)]
             put(body, spans)
         if share is not None and not beside and inner > 8:
-            bar = inner - 5
-            filled = (share * bar + 50) // 100
-            put(MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + " %3d%%" % share,
+            bar = inner - len(shareText)
+            filled = min(bar, (share * bar + 50) // 100)
+            put(MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + shareText,
                 [(0, filled, look), (filled, bar - filled, DIM)])
     if not block["figures"]:
         for piece in wrapToCells(block.get("words", ""), inner):

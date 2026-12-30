@@ -72,19 +72,17 @@ LocalToolsManagerDashboardKeep(){ ## name, what it is said of, the words to keep
 	return 0
 }
 
-## What a load average is of the processors, in dashboardShare, a whole number of percent that stops at 100, with its level by the thresholds of the load in dashboardLevel; both read as nothing where the figure is no number or the processors are not known.
+## What a load average is of the processors, in dashboardShare, a whole number of percent that passes 100 where more is asked than they give, with its level by the thresholds of the load in dashboardLevel; both read as nothing where the figure is no number or the processors are not known.
 LocalToolsManagerDashboardLoad(){ ## load average, processors
-	local loadWhole loadPart="00" loadPercent
+	local loadWhole loadPart="00"
 	dashboardShare="" ; dashboardLevel="-"
 	case "${1:-}" in ''|.*|*.*.*|*[!0-9.]*) return 0 ;; esac
 	case "${2:-}" in ''|*[!0-9]*|0|????????*) return 0 ;; esac
 	loadWhole="${1%%.*}"
 	case "$1" in *.*) loadPart="${1#*.}00" ; loadPart="${loadPart:0:2}" ;; esac
 	case "$loadWhole" in ????????*) return 0 ;; esac
-	loadPercent=$(( ( 10#$loadWhole * 100 + 10#$loadPart ) / $2 ))
-	LocalToolsManagerDashboardLevel "$loadPercent" 100 200
-	[ "$loadPercent" -le 100 ] || loadPercent=100
-	dashboardShare="$loadPercent"
+	dashboardShare=$(( ( 10#$loadWhole * 100 + 10#$loadPart ) / $2 ))
+	LocalToolsManagerDashboardLevel "$dashboardShare" 100 200
 	return 0
 }
 

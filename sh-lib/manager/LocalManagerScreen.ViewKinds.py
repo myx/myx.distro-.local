@@ -140,18 +140,13 @@ def chartColumnsProducer(state, spec):
             chartTotal = sum(chartAmounts)
             chartColumnGlyphs = [" "] * chartHeight
             if chartTotal and chartTop:
-                chartSpans = [max(1, (chartAmount * chartHeight + chartTotal // 2) // chartTotal) if chartAmount else 0 for chartAmount in chartAmounts]
-                chartExcess = sum(chartSpans) - chartHeight
-                while chartExcess > 0:
-                    chartSpans[chartSpans.index(max(chartSpans))] -= 1
-                    chartExcess -= 1
-                chartPosition = chartHeight - 1
-                for chartKindIndex, chartSpan in enumerate(chartSpans):
-                    for _ in range(chartSpan):
-                        if chartPosition < 0:
-                            break
-                        chartColumnGlyphs[chartPosition] = chartSeries[chartKindIndex].get("glyph", "\u2588")
-                        chartPosition -= 1
+                ## the column is as high as its total is of the greatest one; each amount has at least a cell of it while there are cells, the greatest gives or takes the rest, the first stands on top
+                chartHigh = min(chartHeight, max(1, (chartTotal * chartHeight + chartTop // 2) // chartTop))
+                chartSpans = [max(1, (chartAmount * chartHigh + chartTotal // 2) // chartTotal) if chartAmount else 0 for chartAmount in chartAmounts]
+                while sum(chartSpans) > chartHigh:
+                    chartSpans[chartSpans.index(max(chartSpans)) if max(chartSpans) > 1 else min((chartAmount, chartKindIndex) for chartKindIndex, chartAmount in enumerate(chartAmounts) if chartSpans[chartKindIndex])[1]] -= 1
+                chartSpans[chartAmounts.index(max(chartAmounts))] += chartHigh - sum(chartSpans)
+                chartColumnGlyphs[:chartHigh] = [chartSeries[chartKindIndex].get("glyph", "\u2588") for chartKindIndex, chartSpan in enumerate(chartSpans) for _ in range(chartSpan)][::-1]
             chartGlyphs.append(chartColumnGlyphs)
     chartOut = []
     chartAxis = spec.get("axis")
