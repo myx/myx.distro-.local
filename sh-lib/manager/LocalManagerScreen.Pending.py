@@ -304,7 +304,9 @@ def pendingSummary(state, path, row, form):
         return None
     asks = [held["ask"]["values"] for held in rows if held.get("ask")]
     if not asks:
-        return [looked("Nothing waits for an answer.", BOLD)] + askRecordLines(state)
+        ## a folder that stands here may hold something all the same
+        belowRows = [belowRow for belowRow in (countedRow(state, path, newRow(*fixed[:4])) for fixed in fixedRowsHeld(state, path)) if belowRow.get("count")]
+        return [looked("No question waits for an answer." if belowRows else "Nothing waits for an answer.", BOLD)] + ["%s: %d" % (belowRow["label"], belowRow["count"]) for belowRow in belowRows] + askRecordLines(state)
     now = nowEpoch()
     return tableSummaryLines(state, ("AGE", "KIND", "FROM", "TO", "QUESTION"), [
         [ageText(askedEpoch(values), now) or "-", values.get("kind", "-"), values.get("owner", "-"), values.get("address-to", "-"),
@@ -618,6 +620,11 @@ def pendingCount(state):
     return int(state.counters["asks"]) if "asks" in state.counters else None
 
 
+## The questions that wait, for the box of what needs attention: their number alone, which is read whatever is shown.
+def pendingNeeds(state):
+    return None if "asks" not in state.counters else [{"id": "questions", "label": "Questions", "count": pendingCount(state), "place": "@pending"}]
+
+
 ## ---- the plugin: `Pending Questions` ----
 
 PENDING_READS = {
@@ -641,6 +648,7 @@ registerPlugin({
     "root": {"id": "pending", "label": "Pending Questions", "go": "~P~ending Questions", "group": "watch"},
     "focus": {"pending": "pendingFocus"},
     "counted": {"pending": "pendingCount"},
+    "integrates": {"dashboard": {"needs": ({"ids": ("questions",), "from": "pendingNeeds"},)}},
     "summaries": {
         "pending": {"lines": "pendingSummary"},
     },

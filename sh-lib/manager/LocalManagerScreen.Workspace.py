@@ -139,6 +139,8 @@ def goLink(state, row):
     for depth in range(len(steps)):
         cursor = state.cursors.setdefault(levelKey(steps[:depth]), {"key": None, "index": 0, "top": 0})
         cursor["want"] = steps[depth]
+    if row.get("leaf"):
+        state.cursors.setdefault(levelKey(steps), {"key": None, "index": 0, "top": 0})["want"] = row["leaf"]
     state.goTo = steps
     state.focus = "list"
     return ""

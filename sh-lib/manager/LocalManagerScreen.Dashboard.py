@@ -184,18 +184,41 @@ def blockGrid(blocks, width, place=None):
     return lines, looks
 
 
+## What needs attention, as the plugins offer it in the registry `needs` of the dashboard: an entry names the ids of its needs in their order, and `from`, a function (state)
+## that gives a list of them, None while it does not know, or False where it does not apply here. An id offered again takes the place of the first. A need holds "id", "label",
+## "count" and "place", and where it has them "since" (seconds since 1970), "level", "rows" (those counted), "leaf" (the row to stand on there) and "table" (a function (state, rows)).
+## Gives the needs that hold something, and whether every one is known.
+def dashboardNeeds(state):
+    needsHeld = {}
+    for needEntry in pluginRegistry("dashboard", "needs"):
+        needsGiven = globals()[needEntry["from"]](state)
+        if needsGiven is not False:
+            needsById = dict((needHeld["id"], needHeld) for needHeld in needsGiven or ())
+            needsHeld.update((needId, None if needsGiven is None else needsById.get(needId, {"count": 0})) for needId in needEntry["ids"])
+    return [needHeld for needHeld in needsHeld.values() if needHeld and needHeld["count"]], None not in needsHeld.values()
+
+
+## The rows of the dashboard: a row for each need, which leads to it, then the panels.
+def dashboardRows(state, path):
+    panelRows = state.rows.get(levelKey(path))
+    if panelRows is None:
+        return None
+    return [dict(newRow("need-" + needHeld["id"], needHeld["label"], "need"), tail=str(needHeld["count"]), need=needHeld, link=needHeld["place"], leaf=needHeld.get("leaf"))
+            for needHeld in dashboardNeeds(state)[0]] + panelRows
+
+
 ## The dashboard for the left pane: every block the operation gave, as a grid; or the one
 ## block of the selected row, as wide as the window. None until its read has answered,
 ## and while what it would set out is what stands there already: the same rows, at the
 ## same width, in the same style, with the same locations known. Panels have no cut mode:
 ## they are set out to the pane as it stands on the terminal, whatever `w` is, and the
-## view says it shows them (panelsShown).
-def blocksView(state, only=None, level=None):
+## view says it shows them (panelsShown). `lead` is a block that stands over all of them, as wide as the window.
+def blocksView(state, only=None, level=None, lead=None):
     rows = state.rows.get(level or pluginLevel("dashboard"))
     if rows is None:
         return None
     places = state.rows.get(pluginLevel("places"))
-    stamp = (only, state.paneWidth, STYLE["name"], MARKS["plain"])
+    stamp = (only, state.paneWidth, STYLE["name"], MARKS["plain"], lead)
     kept = state.view.get("blocksFor")
     if kept is not None and kept[0] is rows and kept[1] is places and kept[2] == stamp:
         return None
@@ -206,7 +229,7 @@ def blocksView(state, only=None, level=None):
         state.view["looks"] = {}
         return ["Nothing to show here: the operation gave no block."]
     place = (lambda text: placedLine(state, text)) if placedShown(state) else None
-    return panelLines(blocks, max(20, state.paneWidth - 2), place)
+    return (panelLines([lead], max(20, state.paneWidth - 2)) if lead else []) + panelLines(blocks, max(20, state.paneWidth - 2), place)
 
 
 ## Whether the left pane shows panels (blocksView): its lines are then wrapped, whatever `w` is.
@@ -214,13 +237,23 @@ def panelsShown(state):
     return bool(state.view.get("panels"))
 
 
-## The dashboard as a folder: all its blocks (the root `Dashboard (Monitor)`, which the local tools register).
+## The dashboard as a folder: what needs attention over all its blocks (the root `Dashboard (Monitor)`, which the local tools register).
 def dashboardSummary(state, path, row, form):
-    return blocksView(state)
+    needsList, allKnown = dashboardNeeds(state)
+    ## no box where nothing is known to need attention and not all is known
+    return blocksView(state, None, None, None if not needsList and not allKnown else {
+        "key": "needs", "label": "Needs_Attention", "words": "Nothing needs your attention now.",
+        "figures": [{"key": needHeld["id"], "label": needHeld["label"], "unit": "-", "level": needHeld.get("level", "warn"), "share": "-",
+                     "value": str(needHeld["count"]) + (", since %s ago" % ageText(needHeld["since"], nowEpoch()) if needHeld.get("since") else "")} for needHeld in needsList]})
 
 
-## What the left pane shows of the block selected: that block alone, as wide as the window (the dashboard and its submenus, and the blocks of Team Data).
+## What the left pane shows of the row selected: of a need what it counts; else that block alone, as wide as the window (the dashboard and its submenus, and the blocks of Team Data).
 def dashboardFocus(state, row):
+    if row.get("need"):
+        needRows = row["need"].get("rows", ())
+        if row["need"].get("table"):
+            return globals()[row["need"]["table"]](state, needRows)
+        return [looked("%s: %d" % (row["label"], row["need"]["count"]), BOLD)] + [cellLine for needRow in needRows for cellLine in wrapToCells(needRow["label"], max(10, state.viewWidth - 1))]
     return blocksView(state, row["id"], levelKey(state.path)) if row.get("block") else None
 
 
@@ -267,6 +300,8 @@ registerPlugin({
     "apps": ("agents", "local", "source", "deploy", "remote"),
     "root": {"id": "dashboard", "label": "Dashboard (Monitor)", "go": "~D~ashboard (Monitor)", "group": "watch"},
     "focus": {"dashboard": "dashboardFocus", "dashboard/*": "dashboardFocus"},
+    "derived": {"dashboard": "dashboardRows"},
+    "registries": {"needs": "plain"},
     "summaries": {
         "dashboard": {"lines": "dashboardSummary"},
         "dashboard/*": {"lines": "dashboardGroupSummary"},
@@ -280,6 +315,6 @@ registerPlugin({
     },
     "commands": (
         {"name": "panellead", "keys": ("ENTER",), "menu": ("view", 3), "label": "~O~pen what it counts", "status": "Open",
-         "views": ("dashboard",), "for": "a panel that leads on", "on": ("dashboard:record",), "only": True, "enters": True, "says": "open", "does": ("action", "golink")},
+         "views": ("dashboard",), "for": "a line that leads on", "on": ("dashboard:record", "dashboard:need"), "only": True, "enters": True, "says": "open", "does": ("action", "golink")},
     ),
 })

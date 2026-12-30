@@ -39,3 +39,4 @@ LocalManagerScreen.Subsystems.py
 LocalManagerScreen.Scopes.py
 LocalManagerScreen.CliForms.py
 LocalManagerScreen.Features.py
+LocalManagerScreen.Manuals.py

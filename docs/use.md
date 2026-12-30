@@ -41,7 +41,7 @@ It needs `python3`. The source, deploy, remote and agents consoles open the same
 
 With this package alone it shows:
 
-- `Dashboard (Monitor)`, with the figures of the machine and the disk.
+- `Dashboard (Monitor)`, with what needs your attention first, where an installed package brings such things, and below it the figures of the machine and the disk.
 - `Workspace (System)` and `Locations (Places)`, with the commands each of them offers.
 - `Consoles`, the ones that can be started.
 - `This Machine`, with `Local AI`.

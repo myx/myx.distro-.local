@@ -208,6 +208,11 @@ def shownRead(state, part):
     return row, viewReadOf(state, row, part) or {}
 
 
+## The reads that the list of a level brings along (its `also`): one that names under `shown` the function (state, path) of a row stands there only where that says so.
+def alsoReads(state, pattern):
+    return [also for also in (READS.get("list:" + pattern) or {}).get("also", ()) if "shown" not in READS[also] or globals()[READS[also]["shown"]](state, state.path)]
+
+
 ## What the screen asks for now, (kind, key, words): the shown list, `always` and `count` reads, row views, dialog offers.
 def wantedReads(state, focus=True):
     wanted = []
@@ -219,7 +224,7 @@ def wantedReads(state, focus=True):
         ## A level standing on another's read asks in that read's words, so one source is not read once per level.
         stands = not own and bool((READS.get("list:" + levelKey(state.path)) or {}).get("from"))
         wanted.append((shown[1].get("kind", "list"), shown[0], readWords(shown[1], state, {} if stands else values, own)))
-        for also in (READS.get("list:" + pattern) or {}).get("also", ()):
+        for also in alsoReads(state, pattern):
             wanted.append((READS[also].get("kind", "also"), also, readWords(READS[also], state, {})))
     elif not state.path:
         ## The root asks the list of the section it stands on while the left window shows it (`peek`).
@@ -267,7 +272,7 @@ def focusReads(state):
     wanted = [(opened[1].get("kind", "focus"), opened[0],
                readWords(opened[1], state, pathValues(path, state), opened[0] == "list:" + levelKey(path)))]
     pattern = levelPattern(path)
-    for also in (READS.get("list:" + pattern) or {}).get("also", ()):
+    for also in alsoReads(state, pattern):
         wanted.append((READS[also].get("kind", "focus"), also, readWords(READS[also], state, {})))
     each = READS.get("each:" + pattern)
     for held in (listedRows(state, path) or ()) if each else ():
