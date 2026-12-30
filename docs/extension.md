@@ -42,7 +42,7 @@ The box `Needs Attention` of the Dashboard shows what the parts bring to its reg
 
 The list a need counts is read while the Dashboard shows, by two words of its read:
 
-- `beside` names the list it is read together with, such as `list:@dashboard`.
+- `beside` names the list it is read together with, such as `list:@dashboard`, or several of them.
 - `shown` names a function that says whether it is read there at all.
 
 The Dashboard asks every few seconds, so such a read is cheap, or its `period` is long.

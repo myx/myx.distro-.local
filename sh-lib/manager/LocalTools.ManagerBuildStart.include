@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerBuildStart.include -- `--manager-build-start ingest|index|distro`: the ingest of the source, its index
+## made anew, or the whole build, put as a task on the line `build`, where one follows another. Refused while a deploy runs
+## or waits, since a deploy sends what is built. Prints `build-task <task>`.
+## A caller that asks for a person sets `startPerson` and `startTrigger` as locals of its own, for the record of the task.
+##
+
+local startOp="$1" startName="" startAnswer startBusy='"name": "deploy"[^}]*"(running|waiting)": \["'
+local -a startRunner=( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" )
+case "$#:${2:-}" in
+	2:ingest) startName="Ingest the source" ;;
+	2:index) startName="Make the source index anew" ;;
+	2:distro) startName="Build everything" ;;
+	*)
+		echo "⛔ ERROR: $MDSC_CMD $startOp: syntax is $startOp ingest|index|distro -- nothing is started" >&2
+		set +e ; return 1
+	;;
+esac
+if [ ! -f "${startRunner[2]}" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: not installed beside this package: myx.distro-source, which builds -- nothing is started" >&2
+	set +e ; return 1
+fi
+startAnswer="$( "${startRunner[@]}" --line-list )" || { set +e ; return 1 ; }
+if [[ $startAnswer =~ $startBusy ]] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: a deploy is under way, and it sends what is built: ask again when the line deploy is empty -- nothing is started" >&2
+	set +e ; return 1
+fi
+case "$startAnswer" in
+	*'"name": "build"'*) ;;
+	*) "${startRunner[@]}" --line-set build queue || { set +e ; return 1 ; } ;;
+esac
+## the task keeps this PATH, and the build finds its own commands on it
+startAnswer="$( PATH="$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-system/sh-scripts:$PATH" \
+	"${startRunner[@]}" --task-put build --fact name="$startName" --fact action="build-$2" --fact trigger="${startTrigger:-console}" --fact by="${startPerson:-$( id -un )}" \
+	-- "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerBuildRun.sh" "$2" < /dev/null )" || { set +e ; return 1 ; }
+printf 'build-task\t%s\n' "$startAnswer"

@@ -3,6 +3,8 @@
 Creates a myx.distro workspace and installs the `myx.distro-*` toolsets into it.
 It also generates the `Distro*Console.sh` launchers you start each toolset with.
 
+It also brings the Manager Console, one screen in a terminal to look at a workspace and to work in it. Each installed package adds what it can show and do there.
+
 Every installed package adds its own `sh-scripts/` directory to the console `PATH`.
 
 Use it when you set up a new myx.distro workspace, or add, upgrade or configure a toolset in one.
@@ -14,6 +16,12 @@ On a new machine, bootstrap a workspace with `workspace-install.sh`. [Installati
 In an existing workspace, open the local console:
 
 	./DistroLocalConsole.sh
+
+Open the Manager Console, which needs `python3`:
+
+	DistroLocalTools.fn.sh --manager
+
+[Use](docs/use.md#the-manager-console) says what it shows, and what is planned.
 
 ## Before you upgrade
 

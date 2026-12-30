@@ -205,6 +205,8 @@ class ManagerState:
         self.focusSeen = None
         ## what the last frame was drawn as: its size, its style and its split; the dialog or the menu over it (drawScreen)
         self.drawnAs = None
+        ## the rows of each level asked for while a frame is drawn, by the key of the level; None outside of it (levelRowsAt)
+        self.frameRows = None
         ## the cells the spinner stands in, as the last full frame drew them, and the frame last written there (spinnerTurn)
         self.spinSpots = []
         self.spinFrame = None

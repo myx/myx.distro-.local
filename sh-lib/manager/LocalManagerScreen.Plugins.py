@@ -211,7 +211,7 @@ def pluginsBuilt():
                 if "also" in entryItem:
                     entryItem["also"] = tuple(foundItem for foundItem in (pluginReadKeyOf(stepList, alsoKey, baseMap) for alsoKey in entryItem["also"]) if foundItem is not None)
                 if "beside" in entryItem:
-                    besideList.append((readKey, pluginReadKeyOf(stepList, entryItem["beside"], baseMap)))
+                    besideList.extend((readKey, pluginReadKeyOf(stepList, besideName, baseMap)) for besideName in ([entryItem["beside"]] if isinstance(entryItem["beside"], str) else entryItem["beside"]))
             buildResult["reads"][readKey] = entryItem
         for commandItem in pluginRec.get("go", ()):
             pathValue = pluginPathOf(stepList, commandItem["path"], baseMap)
@@ -228,7 +228,7 @@ def pluginsBuilt():
                     foundItem = pluginPlaceOf(stepList, entryItem, baseMap) if kindName == "place" else pluginPathOf(stepList, entryItem, baseMap) if kindName == "level" else entryItem
                     if foundItem is not None:
                         registryMap[(featureName, registryName)].append(foundItem)
-    ## a read that asks to stand beside another plugin's list is one of those that list brings along
+    ## a read that asks to stand beside a list of another plugin, or beside several, is one of those that each such list brings along
     for readKey, besideKey in besideList:
         if besideKey in buildResult["reads"]:
             buildResult["reads"][besideKey]["also"] = buildResult["reads"][besideKey].get("also", ()) + (readKey,)

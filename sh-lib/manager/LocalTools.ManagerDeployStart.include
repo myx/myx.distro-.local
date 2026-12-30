@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerDeployStart.include -- `--manager-deploy-start <project> files|steps|full <plan>`: one deploy of one
+## project, put as a task on the line `deploy`, where one deploy follows another. The plan is the digest that
+## --manager-deploy-project-read gave, and a project that stands otherwise by now is refused. Prints `deploy-task <task>`.
+## A caller that asks for a person sets `startPerson` and `startTrigger` as locals of its own, for the record of the task.
+##
+
+local startOp="$1" startProject="${2:-}" startKind="" startRows startPlan startAnswer startKeys startSourceRows startBusy='"name": "build"[^}]*"(running|waiting)": \["'
+local -a startRunner=( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" )
+case "${3:-}" in
+	files) startKind=sync ;;
+	steps) startKind=exec ;;
+	full) startKind=full ;;
+esac
+if [ $# -ne 4 ] || [ -z "$startProject" ] || [ -z "$startKind" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: syntax is $startOp <project> files|steps|full <plan> -- nothing is started" >&2
+	set +e ; return 1
+fi
+for startAnswer in "${startRunner[2]}" "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts/DeployProjectSsh.fn.sh" ; do
+	[ -f "$startAnswer" ] || { echo "⛔ ERROR: $MDSC_CMD $startOp: not installed beside this package: ${startAnswer#"$MDLT_ORIGIN/myx/"} -- nothing is started" >&2 ; set +e ; return 1 ; }
+done
+startRows="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploy.include" --manager-deploy-project-read "$startProject" )" || { set +e ; return 1 ; }
+startPlan="${startRows#*$'\n'deploy-plan$'\t'}"
+if [ "$startPlan" = "$startRows" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: $startProject names no host to deploy to -- nothing is started" >&2
+	set +e ; return 1
+fi
+if [ "${startPlan%%$'\n'*}" != "$4" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: the plan of $startProject is not the one that was shown, read it again -- nothing is started" >&2
+	set +e ; return 1
+fi
+startKeys="$( printf '%s\n' "$startRows" | awk -F'\t' '$1 == "deploy-key" && $3 != "found" { print $2 }' )"
+if [ -n "$startKeys" ] ; then
+	startKeys="${startKeys//$'\n'/, }"
+	echo "⛔ ERROR: $MDSC_CMD $startOp: no ssh key was found for: $startKeys -- nothing is started" >&2
+	set +e ; return 1
+fi
+startSourceRows="$( cd "${MDSC_SOURCE:-$MMDAPP/source}/$startProject" && find . -type d \( -name .git -o -name node_modules -o -name __pycache__ \) -prune -o -type f ! -name '.DS_Store' ! -name '._*' -exec cksum {} + )" || {
+	echo "⛔ ERROR: $MDSC_CMD $startOp: the source files of $startProject could not be read -- nothing is started" >&2
+	set +e ; return 1
+}
+startAnswer="$( "${startRunner[@]}" --line-list )" || { set +e ; return 1 ; }
+if [[ $startAnswer =~ $startBusy ]] ; then
+	echo "⛔ ERROR: $MDSC_CMD $startOp: a build is under way, and it changes what a deploy sends: ask again when the line build is empty -- nothing is started" >&2
+	set +e ; return 1
+fi
+case "$startAnswer" in
+	*'"name": "deploy"'*) ;;
+	*) "${startRunner[@]}" --line-set deploy queue || { set +e ; return 1 ; } ;;
+esac
+## the task keeps this PATH, and the deploy finds its own commands on it
+startAnswer="$( PATH="$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-system/sh-scripts:$PATH" \
+	"${startRunner[@]}" --task-put deploy --fact name="$startProject" --fact action="deploy-$3" --fact project="$startProject" --fact trigger="${startTrigger:-console}" --fact by="${startPerson:-$( id -un )}" \
+	-- "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts/DeployProjectSsh.fn.sh" --project "$startProject" --no-sleep "--prepare-$startKind" "--deploy-$startKind" < /dev/null )" || { set +e ; return 1 ; }
+startSnapshot="$MMDAPP/output/deploy/$startProject/deploy-plan.txt"
+startSourceSnapshot="$MMDAPP/output/deploy/$startProject/deploy-source.txt"
+mkdir -p "${startSnapshot%/*}" \
+	&& printf '%s\n' "$startRows" \
+		| awk -F'\t' '$1 == "deploy-host" || $1 == "deploy-folder" || $1 == "deploy-step" || $1 == "deploy-setting"' > "$startSnapshot" \
+	&& printf '%s\n' "$startSourceRows" > "$startSourceSnapshot" || {
+	echo "⛔ ERROR: $MDSC_CMD $startOp: the deploy was started as $startAnswer, but what it was started from could not be kept" >&2
+	set +e ; return 1
+}
+printf 'deploy-task\t%s\n' "$startAnswer"

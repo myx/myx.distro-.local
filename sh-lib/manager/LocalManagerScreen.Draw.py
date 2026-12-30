@@ -868,7 +868,11 @@ def screenTurn(surface, state, reader, now, key, idle=False):
         state.movedAt = now
     if (not idle or key is not None or results or ranChild or state.clock != clockWas or state.reading != readingWas
             or state.drawnAs is None or state.drawnAs[0] != shape or getattr(surface, "whole", False)):
-        drawScreen(surface, state)
+        state.frameRows = {}
+        try:
+            drawScreen(surface, state)
+        finally:
+            state.frameRows = None
     elif layout is not None:
         ## Nothing but another second: only the status line is drawn again.
         spinnerTurn(surface, state)

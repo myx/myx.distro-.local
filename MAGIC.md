@@ -69,3 +69,17 @@ The base holds the mechanism that shows and calls what projects bring, and names
 - One operation serves both interfaces. A step that a screen works out by itself moves into the operation before the Hub needs it.
 - `sh-lib/manager/LocalTools.ManagerManual.include` lists the commands and reads their help for the consoles local, source, deploy and remote, and for the Hub. Its list needs the system context wherever `myx.distro-system` is installed: without it the list is empty and nothing fails. `LocalToolsManagerCommandsCheck` holds both cases.
 - Planned: the list and the call of project tools, the manuals and the root `Tools` move here from `myx.distro-agents`, so that they work with no agents installed.
+
+## How a screen of the Manager Console is made
+
+Audience: whoever adds a folder, a page or an act to the console.
+
+- A feature is one part, a file named in `screen-parts.list` of its package, with one `registerPlugin` at its end. The header of `LocalManagerScreen.Plugins.py` explains every key.
+- A part brings its rows, its reads, its commands with their keys, and what it adds to the folders of others. No other part is edited for it.
+- A screen decides nothing. Each row and act is a `--manager-*` operation, so the Hub can call the same one.
+- An act shows its plan first where it changes something others use. An act that cannot be undone has a word to type.
+- ENTER opens. A command takes ENTER at a place only for opening, running or using what stands there.
+- A read of the Dashboard is made every few seconds while it shows. A costly read has a long `period` of its own.
+- A refused act says its reason at the foot of the screen, and a faulty read says so in its place. Neither closes anything.
+- A new row in a folder moves the cursor in the checks of other parts. All `AgentsManagerScreen*Check` run before such a change lands.
+- What the console shows, the Hub shows too, by the same operation. `AgentsHubConsoleParityCheck` names what is missing.

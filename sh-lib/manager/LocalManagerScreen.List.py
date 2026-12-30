@@ -65,8 +65,15 @@ def countedText(row):
 ## The rows of a level: the root holds the sections; below it the first row goes up, then
 ## come the rows the level always holds, then the rows its operation gave.
 def levelRowsAt(state, path):
+    rowsKey = levelKey(path)
+    ## one frame asks for the rows of a level many times, and nothing changes them while it is drawn
+    if state.frameRows is not None and rowsKey in state.frameRows:
+        return state.frameRows[rowsKey]
     if not path:
-        return [countedRow(state, path, newRow(sectionId, sectionLabel, "section", True)) for sectionId, sectionLabel in SECTIONS if SECTIONS_WHEN.get(sectionId) is None or globals()[SECTIONS_WHEN[sectionId]["shown"]](state)]
+        rows = [countedRow(state, path, newRow(sectionId, sectionLabel, "section", True)) for sectionId, sectionLabel in SECTIONS if SECTIONS_WHEN.get(sectionId) is None or globals()[SECTIONS_WHEN[sectionId]["shown"]](state)]
+        if state.frameRows is not None:
+            state.frameRows[rowsKey] = rows
+        return rows
     rows = [newRow(ROW_UP, ROW_UP, "up")]
     for fixed in fixedRowsHeld(state, path):
         rowId, label, kind, dive = fixed[:4]
@@ -76,11 +83,13 @@ def levelRowsAt(state, path):
         else:
             rows.append(countedRow(state, path, newRow(rowId, label, kind, dive)))
     listed = listedRows(state, path) or ()
-    if state.activeOnly and levelKey(path) in state.activeOf:
+    if state.activeOnly and rowsKey in state.activeOf:
         ## the filter shows what the operation gave when it was last asked for the active
         ## ones, also of an answer read without it: which are active is the operation's to say
-        listed = [row for row in listed if row["id"] in state.activeOf[levelKey(path)]]
+        listed = [row for row in listed if row["id"] in state.activeOf[rowsKey]]
     rows.extend(orderedRows(state, path, listed))
+    if state.frameRows is not None:
+        state.frameRows[rowsKey] = rows
     return rows
 
 
@@ -179,10 +188,12 @@ def cursorOf(state, rows, height):
             cursor["key"] = rowKey(wantedRow)
         if wantedRow or listedRows(state, state.path) is not None:
             cursor.pop("want")
-    for position, row in enumerate(rows):
-        if rowKey(row) == cursor["key"]:
-            index = position
-            break
+    ## it mostly stands where it stood, so the rows are searched only where it does not
+    if index >= len(rows) or rowKey(rows[index]) != cursor["key"]:
+        for position, row in enumerate(rows):
+            if rowKey(row) == cursor["key"]:
+                index = position
+                break
     index = max(0, min(index, len(rows) - 1))
     cursor["index"] = index
     cursor["key"] = rowKey(rows[index]) if rows else None

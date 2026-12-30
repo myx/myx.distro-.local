@@ -127,6 +127,12 @@ case "$1" in
 		return $?
 	;;
 
+	## The ingest, the index and the whole build of this workspace, started as tasks.
+	--manager-build-start)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerBuildStart.include"
+		return $?
+	;;
+
 	## The optional features of mdci-packages-myx (setup.feature-*), as `Optional Features` lists and works them (S7.25). The operations
 	## are the agents package's, which owns the features' tooling, so a console without that package beside it says so and does nothing.
 	--manager-feature-*)
@@ -148,7 +154,7 @@ case "$1" in
 	;;
 
 	*)
-		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-project-*, --manager-task-*, --manager-deploy-*, --manager-feature-* and --manager-workspace-*" >&2
+		echo "$MDSC_CMD: ${1:-}: ⛔ ERROR: invalid option: the manager operations of this console are --manager-dashboard-*, --manager-manual-*, --manager-command-*, --manager-help-*, --manager-place-*, --manager-scope-*, --manager-config-digest, --manager-subsystem-*, --manager-project-*, --manager-task-*, --manager-deploy-*, --manager-build-start, --manager-feature-* and --manager-workspace-*" >&2
 		set +e ; return 1
 	;;
 esac

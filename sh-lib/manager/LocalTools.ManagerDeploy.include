@@ -3,15 +3,17 @@
 
 ##
 ## LocalTools.ManagerDeploy.include -- the --manager-deploy-* operations of the consoles of the family: the ssh
-## deploy targets the workspace's projects declare. The list is ListSshTargets --all-targets, its own reader of the
-## projects' provides, so a console never reads a provides index file itself. It reads, and writes nothing.
+## deploy targets the workspace's projects declare, and what a deploy of one project stands on. The list is
+## ListSshTargets --all-targets, and one project is read through the system context, so a console never reads a
+## provides index file itself. These two only read, and ask no host. The start of a deploy is a file of its own.
 ##
 
 case "$1" in
 
-	## The ssh deploy targets of this workspace, one a line: `deploy-target <project> <target> <ssh options...>`.
+	## The ssh deploy targets of this workspace, one a line: `deploy-target <project> <target> <ssh options...>`;
+	## then `deploy-last <project> <way> <state> <moment> <by>` for each project that was deployed from here.
 	--manager-deploy-target-list)
-		local listOp="$1" listOutput="" listStatus=0
+		local listOp="$1" listOutput="" listRuns="" listStatus=0
 		if [ $# -ne 1 ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $listOp: syntax is $listOp, got $(( $# - 1 )) argument(s) -- nothing is shown" >&2
 			set +e ; return 1
@@ -21,7 +23,9 @@ case "$1" in
 		if ! type DistroSystemContext > /dev/null 2>&1 ; then
 			. "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
 		fi
-		DistroSystemContext --distro-from-source || return 1
+		## the input a deploy itself takes: the build where one stands, else the source
+		local MDSC_OPTION="" MDSC_INMODE=""
+		DistroSystemContext --distro-path-auto || return 1
 		Require ListDistroProjects || :
 		Require ListDistroProvides || :
 		Require ListSshTargets || :
@@ -30,6 +34,14 @@ case "$1" in
 			echo "⛔ ERROR: $MDSC_CMD $listOp: the ssh targets of $MMDAPP could not be read" >&2
 			set +e ; return 1
 		fi
+		## the deploys that were started here, where the runner of tasks is installed
+		if [ -f "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" ] ; then
+			listRuns="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" --task-list )" \
+				&& listRuns="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployRuns.py" <<< "$listRuns" )" || {
+				echo "⛔ ERROR: $MDSC_CMD $listOp: the last deploys of $MMDAPP could not be read -- nothing is shown" >&2
+				set +e ; return 1
+			}
+		fi
 		printf '%s\n' "$listOutput" | LC_ALL=C awk '
 			NF < 2 { next }
 			{
@@ -37,7 +49,129 @@ case "$1" in
 				sub( /^[^ ]+ +/, "", listRest ) ; sub( /^[^ ]+ +/, "", listRest )
 				printf "deploy-target\t%s\t%s\t%s\n", listProject, listTarget, listRest
 			}'
+		[ -z "$listRuns" ] || printf '%s\n' "$listRuns"
 		return 0
+	;;
+
+	## What a deploy of one project stands on, a row a fact, the rows as LocalManagerDeployProject.awk gives them;
+	## then `deploy-script sync|exec|full <epoch seconds>` for each script last made for it in this workspace,
+	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys.
+	## `DeployProjectSsh --print-*` is no reader for a console: it makes the output folder of the project.
+	--manager-deploy-project-read)
+		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
+		local readTargets="" readTargetProject="" readTargetName="" readTargetOptions="" readTargetHome="" readTargetState="" readKeyName="" readKeyRow=""
+		if [ $# -ne 2 ] || [ -z "$readProject" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $(( $# - 1 )) argument(s) -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		if ! type DistroSystemContext > /dev/null 2>&1 ; then
+			. "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
+		fi
+		## the input a deploy itself takes: the build where one stands, else the source
+		local MDSC_OPTION="" MDSC_INMODE=""
+		DistroSystemContext --distro-path-auto || return 1
+		Require ListDistroProjects || :
+		Require ListDistroProvides || :
+		Require ListSshTargets || :
+		if [ ! -f "$MDSC_SOURCE/$readProject/project.inf" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: no source project of that name: $readProject -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		readRows="$( DEPLOY_PROJECT="$readProject" DistroSystemContext --project-index-provides-merged "$readProject" \
+			awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployProject.awk" )" || readStatus=$?
+		if [ "$readStatus" != 0 ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $readOp: the source index does not hold $readProject -- nothing is read" >&2
+			set +e ; return 1
+		fi
+		readRequires="$( DistroSystemContext --project-index-requires "$readProject" awk -v requireProject="$readProject" '$1 == requireProject && $2 != requireProject { print "deploy-require\t" $2 }' )" || {
+			echo "⛔ ERROR: $MDSC_CMD $readOp: what $readProject requires could not be read -- nothing is read" >&2
+			set +e ; return 1
+		}
+		readTargets="$( ListSshTargets --all-targets )" || {
+			echo "⛔ ERROR: $MDSC_CMD $readOp: the ssh targets of the project could not be read -- nothing is read" >&2
+			set +e ; return 1
+		}
+		while read -r readTargetProject readTargetName readTargetOptions ; do
+			[ "$readTargetProject" = "$readProject" ] || continue
+			eval "set -- $readTargetOptions"
+			readTargetHome=""
+			while [ $# -gt 0 ] ; do
+				if [ "$1" = "--ssh-home" ] ; then
+					readTargetHome="${2:-}"
+					break
+				fi
+				shift
+			done
+			[ -n "$readTargetHome" ] || readTargetHome="$HOME/.ssh"
+			case "$readTargetHome" in
+				/*) ;;
+				*) readTargetHome="$MMDAPP/source/$readTargetHome" ;;
+			esac
+			readTargetState=missing
+			for readKeyName in client.key id_ecdsa id_ed25519 id_rsa client.rsa ; do
+				if [ -f "$readTargetHome/$readKeyName" ] ; then
+					readTargetState=found
+					readTargetHome="$readTargetHome/$readKeyName"
+					break
+				fi
+			done
+			printf -v readKeyRow 'deploy-key\t%s\t%s\t%s\n' "$readTargetName" "$readTargetState" "$readTargetHome"
+			readKeys+=$readKeyRow
+		done <<< "$readTargets"
+		readSnapshot="$MMDAPP/output/deploy/$readProject/deploy-plan.txt"
+		readSourceSnapshot="$MMDAPP/output/deploy/$readProject/deploy-source.txt"
+		## the deploys that were started here, where the runner of tasks is installed
+		if [ -f "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" ] ; then
+			readRuns="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" --task-list )" \
+				&& readRuns="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployRuns.py" "$readProject" <<< "$readRuns" )" || {
+				echo "⛔ ERROR: $MDSC_CMD $readOp: the last deploys of $MMDAPP could not be read -- nothing is read" >&2
+				set +e ; return 1
+			}
+		fi
+		printf 'deploy-project\t%s\n' "$readProject"
+		[ -z "$readRows" ] || printf '%s\n' "$readRows"
+		[ -z "$readRequires" ] || printf '%s\n' "$readRequires"
+		[ -z "$readKeys" ] || printf '%s\n' "$readKeys"
+		for readKind in sync exec full ; do
+			readFile="$MMDAPP/output/deploy/$readProject/deploy-script.$readKind.txt"
+			[ ! -f "$readFile" ] || printf 'deploy-script\t%s\t%s\n' "$readKind" "$( date -r "$readFile" +%s )"
+		done
+		[ -z "$readRuns" ] || printf '%s\n' "$readRuns"
+		## the digest of the rows of the project, which a start names; the scripts and the deploys are no part of it
+		case $'\n'"$readRows" in
+			*$'\n'deploy-host$'\t'*)
+				if [ -f "$readSnapshot" ] ; then
+					readChanges="$( printf '%s\n' "$readRows" | DEPLOY_SNAPSHOT="$readSnapshot" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployChanges.awk" )" || {
+						echo "⛔ ERROR: $MDSC_CMD $readOp: the plan of its last deploy could not be read -- nothing is read" >&2
+						set +e ; return 1
+					}
+					readSourceNow="$( cd "$MDSC_SOURCE/$readProject" && find . -type d \( -name .git -o -name node_modules -o -name __pycache__ \) -prune -o -type f ! -name '.DS_Store' ! -name '._*' -exec cksum {} + )" || {
+						echo "⛔ ERROR: $MDSC_CMD $readOp: the source files of $readProject could not be read -- nothing is read" >&2
+						set +e ; return 1
+					}
+					readSourceChanges="$( printf '%s\n' "$readSourceNow" | DEPLOY_SOURCE_SNAPSHOT="$readSourceSnapshot" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeploySourceChanges.awk" )" || {
+						echo "⛔ ERROR: $MDSC_CMD $readOp: what changed in the source of $readProject could not be read -- nothing is read" >&2
+						set +e ; return 1
+					}
+					if [ -n "$readChanges" ] || [ -n "$readSourceChanges" ] ; then
+						printf 'deploy-compare\tchanged\n'
+					else
+						printf 'deploy-compare\tsame\n'
+					fi
+					[ -z "$readChanges" ] || printf '%s\n' "$readChanges"
+					[ -z "$readSourceChanges" ] || printf '%s\n' "$readSourceChanges"
+				else
+					printf 'deploy-compare\tnone\n'
+				fi
+				readFile="$( printf '%s\n' "$readRows" | cksum )" && printf 'deploy-plan\t%s\n' "${readFile/ /-}"
+			;;
+		esac
+		return 0
+	;;
+
+	--manager-deploy-start)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployStart.include"
+		return $?
 	;;
 
 	*)

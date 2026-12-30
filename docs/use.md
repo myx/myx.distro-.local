@@ -48,7 +48,7 @@ With this package alone it shows:
 - `Settings` and `Scope Settings`, to read and to change.
 - `Installed Subsystems` with `Optional Features`, to install, update and remove.
 
-Source and deploy add their projects and the deploy targets. Source also adds `Tasks and Lines` to `Workspace (System)`: what runs and what waits, the output of a task, and a key to stop one. The agents add the team, its sessions, its questions and the manuals.
+Source and deploy add their projects and the deploy targets. The list of projects names the last deploy of each. The page of a deploy project shows its hosts, its last deploys, what changed since its last deploy from here, the last script made here, what it uploads, its install steps in the order they run, its settings by name, never by value, what it requires, and whether an ssh key is found for each host. `Deploy...` on that page, key `p`, starts a deploy after the name of the project is typed. It runs as a task in the line `deploy`, and does not start where a host, a folder, a step or a setting of the project changed since it was read, or where a host has no ssh key. Only deploys started in this way are listed, not one run by hand. `Run again...`, key `g`, opens the same confirmation with the way its last deploy from here used. A project whose last deploy from here failed stands in `Dashboard (Monitor)` under `Needs Attention`. Where the source package is installed, `Build...` stands in the list of projects of both consoles, key `b`. It takes in what changed in the source, makes the index of the source anew, or builds everything, as a task in the line `build`. That task fails where a step of the build failed, and its last lines say what is still wrong. A build and a deploy do not start while the other runs or waits in its line. Source also adds `Tasks and Lines` to `Workspace (System)`: what runs and what waits, the output of a task, and a key to stop one. The agents add the team, its sessions, its questions and the manuals.
 
 Keys: ENTER opens, BACKSPACE goes up, TAB changes the window, `/` filters, `m` opens the menu, `?` lists the keys, Ctrl-X leaves.
 
@@ -58,5 +58,7 @@ Planned:
 
 - the manuals and the help of the tooling, with this package alone.
 - a search over them, and the tools of projects, with no agents installed.
+- running a command of a place with its plan first and its output followed.
+- the sync of the sources as a task, with a guard for work that is not committed.
 
 The Hub, the web page of a rig, shows the same things in a browser where the package `setup.machine-mdci` runs it.
