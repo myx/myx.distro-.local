@@ -194,6 +194,45 @@ case "$1" in
 		return 0
 	;;
 
+	## Checks by ssh that one named deploy host answers; prints `host-check <host> reached|unknown <epoch seconds>`.
+	--manager-deploy-host-check)
+		local checkOp="$1" checkHost="${2:-}" checkList="" checkProject="" checkTarget="" checkOptions="" checkStatus=0 checkMoment=""
+		if [ $# -ne 2 ] || [ -z "$checkHost" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $checkOp: syntax is $checkOp <host>, got $(( $# - 1 )) argument(s) -- nothing is checked" >&2
+			set +e ; return 1
+		fi
+		if ! type DistroSystemContext > /dev/null 2>&1 ; then
+			. "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
+		fi
+		local MDSC_OPTION="" MDSC_INMODE=""
+		DistroSystemContext --distro-path-auto || return 1
+		Require ListDistroProjects || :
+		Require ListDistroProvides || :
+		Require ListSshTargets || :
+		checkList="$( ListSshTargets --all-targets 2> /dev/null )" || {
+			echo "⛔ ERROR: $MDSC_CMD $checkOp: the ssh targets of $MMDAPP could not be read -- nothing is checked" >&2
+			set +e ; return 1
+		}
+		while read -r checkProject checkTarget checkOptions ; do
+			[ "$checkTarget" = "$checkHost" ] && break
+			checkTarget=""
+		done <<< "$checkList"
+		if [ -z "$checkTarget" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $checkOp: no deploy host of that name: $checkHost -- nothing is checked" >&2
+			set +e ; return 1
+		fi
+		type DistroSshConnect > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-lib/lib.distro-image.include"
+		eval "set -- $checkOptions"
+		checkMoment="$( date +%s )"
+		DistroSshConnect "$@" -T -o BatchMode=yes -o ConnectTimeout=10 true || checkStatus=$?
+		if [ "$checkStatus" = 0 ] ; then
+			printf 'host-check\t%s\treached\t%s\n' "$checkHost" "$checkMoment"
+		else
+			printf 'host-check\t%s\tunknown\t%s\n' "$checkHost" "$checkMoment"
+		fi
+		return 0
+	;;
+
 	--manager-deploy-start)
 		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployStart.include"
 		return $?

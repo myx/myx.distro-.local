@@ -52,7 +52,14 @@ The row `form` names an HTML file of the project, of at most 8192 characters. Wr
 
 It runs once for each call, as `bash part.sh <call> <tier>`. Its input is one JSON object:
 
-	{"person": {…}, "role": "", "arguments": {"values": {"name": "Attic", "watts": 40}}}
+	{"person": {…}, "role": "team", "arguments": {"values": {"name": "Attic", "watts": 40}}}
+
+`role` is the role the person acts in:
+
+- `team`: the tier held in the team.
+- `product:<id>`: a product, or several with a space between.
+- `role:<id>`: a role by keyword.
+- empty: no role is chosen, as in a console.
 
 | Exit | Meaning |
 |---|---|

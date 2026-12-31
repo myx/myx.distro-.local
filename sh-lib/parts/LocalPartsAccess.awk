@@ -3,8 +3,9 @@
 ## A file of `limited` is one of `projects` whose rows count for its project’s own roles alone, and they bring its own features and roles alone.
 ## A file holds rows `<type>:<id> <title|meta|requires|provides|without> <text or keywords>`. One of a project may hold `feature <id> <tier, everyone or nobody> <giver> <title> <purpose>`, `keyword <keyword, or its start with a colon at the end> <kind> <one or many> <giver> <title>` and `former <feature id> <old id>` too.
 ## Gives `tier <team or scope> <tier>`, `held <project> <tier>`, `meta <text>`, `role <id> <title>`, `keyword <keyword>` and `feature <id> <open|shown|hidden> <project> <title> <purpose>`. `held` is `-` for a project outside the role.
-## A feature of `everyone` is open in each role until a keyword hides it. Without ACCESS_ROLE a row `hides <-, the word for a group or role:<id>> <feature id>` names each such feature that is not open anywhere, in the role of any group, or in that role. The word for a group stands there for its role.
-## ACCESS_ROLE, a role keyword, leaves out what only other roles give, and ends with 1 where the person does not hold it. As `<the word for a group>:<id>` it leaves out what any role gives, and every project outside this group.
+## A feature of `everyone` is open in each role until a keyword hides it. Without ACCESS_ROLE a row `hides <- or role:<id>> <feature id>` names each such feature that is not open in the tiers of the person, or in that role.
+## ACCESS_ROLE, a role keyword, leaves out what only other roles give, holds each project at the lowest tier above a stranger at most, and ends with 1 where the person does not hold it.
+## ACCESS_ROLE as `<the word for a group>:<id>`, or several of them with a space between, leaves out what any role gives, and every project outside these groups. As `team` it leaves out what any role gives, and each group held at another tier than that of the team.
 ## With ACCESS_WHY, a keyword, it gives `way <keyword> <layer> <source> <holders>` for each way the keyword comes, `taken <keyword> <layer> <source> <holders>` for each way that is cut, by the last holder, and `state <id> <state> <word or default> <holders or tier>` for a feature.
 ## With ACCESS_GIVER, a keyword, and no person it gives `giver <keyword> <tier>` alone: the lowest tier that may give it, over all it brings.
 ## With ACCESS_HOLDERS, a keyword or its start with a colon at the end, and a row `person` for everyone it gives `holder <id> <name> <keyword> <layer> <source> <holders>` alone, for each way each of them has it. A feature is had by a star that names it too.
@@ -45,17 +46,18 @@ function fitOf( fitText, fitPattern ) {
 	if ( fitPattern == fitText ) { return 2 ; }
 	return ( fitPattern ~ /\*$/ && substr( fitText, 1, length( fitPattern ) - 1 ) == substr( fitPattern, 1, length( fitPattern ) - 1 ) ) ;
 }
-## The entry of the person for the project, else the highest over its groups, where an entry for a group counts before the tier of the team, else that of the team. In the role of a group that one alone counts.
+## The entry of the person for the project, else the highest over its groups, where an entry for a group counts before the tier of the team, else that of the team. In the role of groups those alone count.
 function heldAt( heldProject,   isConcerned, groupCount, groupList, groupAt, groupTier, heldTier ) {
-	groupCount = split( projectGroups[heldProject], groupList, " " ) ; isConcerned = ( groupWanted == "" )
+	groupCount = split( projectGroups[heldProject], groupList, " " ) ; isConcerned = ( groupWanted == "" || ( groupWanted == "team" && groupCount == 0 ) )
 	heldTier = ( isConcerned && groupCount == 0 ? teamTier : "-" )
 	for ( groupAt = 1 ; groupAt <= groupCount ; groupAt++ ) {
-		if ( groupWanted != "" && groupWanted != groupWord ":" groupList[groupAt] ) { continue ; }
-		isConcerned = 1
 		groupTier = ( groupList[groupAt] in ownTiers ? ownTiers[groupList[groupAt]] : teamTier )
+		if ( groupWanted == "team" ? groupTier != teamTier : groupWanted != "" && index( " " groupWanted " ", " " groupWord ":" groupList[groupAt] " " ) == 0 ) { continue ; }
+		isConcerned = 1
 		if ( tierRank[groupTier] > tierRank[heldTier] ) { heldTier = groupTier ; }
 	}
-	return ( isConcerned && heldProject in ownTiers ? ownTiers[heldProject] : heldTier ) ;
+	if ( isConcerned && heldProject in ownTiers ) { heldTier = ownTiers[heldProject] ; }
+	return ( roleWanted ~ /^role:/ && tierRank[heldTier] > 2 ? tierWords[2] : heldTier ) ;
 }
 ## `<state number> TAB <word or default> TAB <holders or tier>`. The person decides before the roles, and the most open role before the others. Within one: fewer steps, the later layer, the whole word before a star, then hide, show, open.
 function stateOf( featureId,   idCount, idList, idAt, wayAt, wordState, wordFit, wordPattern, wordScore, groupName, groupScores, groupStates, groupWays, topGroup, topState, heldTier ) {
@@ -275,8 +277,8 @@ END {
 		print "feature\t" featureOrder[featureAt] "\t" stateWords[substr( stateText, 1, 1 )] "\t" featureProjects[featureOrder[featureAt]] "\t" featureTitles[featureOrder[featureAt]] "\t" featurePurposes[featureOrder[featureAt]] ( cardWanted ? substr( stateText, 2 ) : "" )
 	}
 	## it walks anew for each role, so nothing below reads the ways
-	for ( roleAt = 0 ; everyoneCount > 0 && ENVIRON["ACCESS_ROLE"] == "" && roleAt <= roleCount + ( groupWord != "" ) ; roleAt++ ) {
-		roleWanted = ( roleAt == 0 ? "" : roleAt > roleCount ? groupWord : roleOrder[roleAt] )
+	for ( roleAt = 0 ; everyoneCount > 0 && ENVIRON["ACCESS_ROLE"] == "" && roleAt <= roleCount ; roleAt++ ) {
+		roleWanted = ( roleAt == 0 ? "team" : roleOrder[roleAt] )
 		walkWays( peopleList[1] )
 		for ( featureAt = 1 ; featureAt <= everyoneCount ; featureAt++ ) { if ( stateOf( everyoneList[featureAt] ) !~ /^3/ ) { print "hides\t" ( roleAt == 0 ? "-" : roleWanted ) "\t" everyoneList[featureAt] ; } }
 	}

@@ -32,7 +32,8 @@ def listFilterLine(state):
 ## as its operation prints it; the screen knows no block and no figure by its name, and
 ## draws whatever comes. "block", "figure" and "lead": the names of the fields of such a row after
 ## the first, as the family writes them, `_` for a blank and `-` for absent; what stands
-## after them in a row is left alone. "units": how a value shows by its unit, the name of
+## after them in a row is left alone. "gauge": the names of the fields that a figure with a
+## limit has after those, all of them or none. "units": how a value shows by its unit, the name of
 ## the function that makes it short for the eye; a value of another unit shows as it is
 ## printed. "levels": the levels of a figure in their order, the worst last, each with
 ## the look its value is drawn in and the mark that stands ahead of the value where the
@@ -43,6 +44,7 @@ def listFilterLine(state):
 DASHBOARD = {
     "block": ("key", "label", "figures"),
     "figure": ("block", "key", "label", "value", "unit", "level", "share"),
+    "gauge": ("limit", "warnFrom", "badFrom"),
     "lead": ("block", "place", "words"),
     "units": {"count": "shortCount", "bytes": "shortBytes", "seconds": "shortSpan"},
     "levels": (("ok", {"look": LEVEL_OK, "mark": "+"}),
@@ -71,7 +73,8 @@ def parseBlockRows(text):
             byKey[block["key"]] = row
             rows.append(row)
         elif fields[0] == "figure" and len(fields) > len(DASHBOARD["figure"]) and fields[1] in byKey:
-            byKey[fields[1]]["block"]["figures"].append(dict(zip(DASHBOARD["figure"], fields[1:])))
+            names = DASHBOARD["figure"] + DASHBOARD["gauge"]
+            byKey[fields[1]]["block"]["figures"].append(dict(zip(names if len(fields) > len(names) else DASHBOARD["figure"], fields[1:])))
         elif fields[0] == "lead" and len(fields) > len(DASHBOARD["lead"]) and fields[1] in byKey:
             byKey[fields[1]]["link"] = fields[2]
             byKey[fields[1]]["block"]["words"] = unspaced(fields[3])
@@ -83,11 +86,11 @@ def parseBlockRows(text):
     return rows
 
 
-## What a figure shows as its value: short for the eye by its unit (DASHBOARD), else as it
-## is printed.
+## What a figure shows as its value, and after it as its limit where it has one: short for
+## the eye by its unit (DASHBOARD), else as it is printed.
 def figureValue(figure):
     shorten = DASHBOARD["units"].get(figure["unit"])
-    return globals()[shorten](figure["value"]) if shorten else figure["value"]
+    return " / ".join(globals()[shorten](figure[name]) if shorten else figure[name] for name in ("value", "limit") if name in figure)
 
 
 ## One block as a box of exactly that many cells a line: its label in the top border, and
@@ -95,7 +98,8 @@ def figureValue(figure):
 ## level; where the style has no colours the mark of the level stands ahead of the value.
 ## A figure that is a share has a bar and its hundredths after its value, or, where they
 ## do not fit beside it, a bar of its own under it, as wide as the box. A share past 100
-## keeps its number beside a full bar. A value too long
+## keeps its number beside a full bar. Where a figure has a limit, the empty part of its
+## bar has a cell in the look of the level at which `warn` and `bad` begin. A value too long
 ## to stand beside its label stands under it, at the right; one longer than a line stands
 ## there whole, from the left, on as many lines as it takes. `place` is the rule of the locations for a value, where the view takes it: the
 ## key of a location in a value then stands in its own look, while the value is whole.
@@ -112,6 +116,12 @@ def blockBox(block, width, place=None):
     def put(body, spans=()):
         lines.append(frame[3] + " " + cutToCells(body, inner) + " " + frame[3])
         looks.append([(2 + start, cells, look) for start, cells, look in spans if cells > 0])
+
+    ## the bar of a figure as text, and what of it is drawn in a look of its own where it starts at that cell
+    def drawnBar(barAt, barCells):
+        filled = min(barCells, (share * barCells + 50) // 100)
+        marks = [(int(figure[markName]) * barCells // int(figure["limit"]), levels[levelName]["look"]) for markName, levelName in (("warnFrom", "warn"), ("badFrom", "bad"))] if "limit" in figure else []
+        return MARKS["barThumb"] * filled + MARKS["barTrack"] * (barCells - filled), [(barAt, filled, look), (barAt + filled, barCells - filled, DIM)] + [(barAt + markCell, 1, markLook) for markCell, markLook in marks if filled <= markCell < barCells]
 
     for figure in block["figures"]:
         level = levels.get(figure["level"])
@@ -140,15 +150,13 @@ def blockBox(block, width, place=None):
             spans = [(valueAt, textWidth(value), look)] + [(valueAt + start, cells, keyLook) for start, cells, keyLook in keys]
             body = cutToCells(name, valueAt) + value
             if beside:
-                filled = min(bar, (share * bar + 50) // 100)
-                body += " " + MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + shareText
-                spans += [(room + 1, filled, look), (room + 1 + filled, bar - filled, DIM)]
+                barText, barSpans = drawnBar(room + 1, bar)
+                body += " " + barText + shareText
+                spans += barSpans
             put(body, spans)
         if share is not None and not beside and inner > 8:
-            bar = inner - len(shareText)
-            filled = min(bar, (share * bar + 50) // 100)
-            put(MARKS["barThumb"] * filled + MARKS["barTrack"] * (bar - filled) + shareText,
-                [(0, filled, look), (filled, bar - filled, DIM)])
+            barText, barSpans = drawnBar(0, inner - len(shareText))
+            put(barText + shareText, barSpans)
     if not block["figures"]:
         for piece in wrapToCells(block.get("words", ""), inner):
             put(piece)
