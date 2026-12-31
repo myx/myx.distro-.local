@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerSubsystemTask.include -- one act of --manager-subsystem-run as a task on the line `deploy`, for a caller that
+## ends before a long install does. Sourced by LocalTools.ManagerSubsystem.include, once the act is found to be offered, where the
+## caller has `managerSubsystemPerson` set to who asks. Refused while a build runs or waits, since a build uses these tools.
+## Prints `deploy-task <task>`. Reads runOp, runWhat, runName, runTool and runCommand of that file.
+##
+
+local taskAnswer taskTitle taskBusy='"name": "build"[^}]*"(running|waiting)": \["'
+local -a taskRunner=( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" )
+if [ ! -f "${taskRunner[2]}" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $runOp: not installed beside this package: myx.distro-source, which runs the tasks -- nothing was run" >&2
+	set +e ; return 1
+fi
+taskAnswer="$( "${taskRunner[@]}" --line-list )" || { set +e ; return 1 ; }
+if [[ $taskAnswer =~ $taskBusy ]] ; then
+	echo "⛔ ERROR: $MDSC_CMD $runOp: a build is under way, and it uses these tools: ask again when the line build is empty -- nothing was run" >&2
+	set +e ; return 1
+fi
+case "$taskAnswer" in
+	*'"name": "deploy"'*) ;;
+	*) "${taskRunner[@]}" --line-set deploy queue || { set +e ; return 1 ; } ;;
+esac
+case "$runWhat" in install) taskTitle="Install" ;; uninstall) taskTitle="Uninstall" ;; *) taskTitle="Update" ;; esac
+[ "$runName" = "all" ] && taskTitle="$taskTitle all subsystems" || taskTitle="$taskTitle $runName"
+taskAnswer="$( "${taskRunner[@]}" --task-put deploy --fact name="$taskTitle" --fact action="subsystem-$runWhat" --fact trigger=hub --fact by="$managerSubsystemPerson" \
+	-- /usr/bin/env bash "$runTool" "$runCommand" < /dev/null )" || { set +e ; return 1 ; }
+printf 'deploy-task\t%s\n' "$taskAnswer"

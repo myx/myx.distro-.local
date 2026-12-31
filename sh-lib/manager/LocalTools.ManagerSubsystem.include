@@ -118,6 +118,10 @@ case "$1" in
 		fi
 		runTool="$( LocalToolsManagerSubsystemTool )"
 		[ -f "$runTool" ] || { echo "⛔ ERROR: $MDSC_CMD $runOp: the local tools are not at $runTool -- nothing was run" >&2 ; set +e ; return 1 ; }
+		if [ -n "${managerSubsystemPerson:-}" ] ; then
+			. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerSubsystemTask.include"
+			return $?
+		fi
 		bash "$runTool" "$runCommand"
 		return $?
 	;;
