@@ -11,9 +11,11 @@
 case "$1" in
 
 	## The ssh deploy targets of this workspace, one a line: `deploy-target <project> <target> <ssh options...>`;
-	## then `deploy-last <project> <way> <state> <moment> <by>` for each project that was deployed from here.
+	## then `deploy-key-missing <project> <target>` for each target with no ssh key, and
+	## `deploy-last <project> <way> <state> <moment> <by>` for each project that was deployed from here, and the
+	## `host-check` row of each host that was checked from here, a host no target names any more included.
 	--manager-deploy-target-list)
-		local listOp="$1" listOutput="" listRuns="" listProjects="" listScan="" listSourceChanged="" listStatus=0
+		local listOp="$1" listOutput="" listRuns="" listProjects="" listScan="" listSourceChanged="" listStatus=0 listKeyMissing="" listKeyProject="" listKeyTarget="" listKeyOptions="" listKeyHome="" listKeyName="" listKeyState=""
 		if [ $# -ne 1 ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $listOp: syntax is $listOp, got $(( $# - 1 )) argument(s) -- nothing is shown" >&2
 			set +e ; return 1
@@ -35,6 +37,25 @@ case "$1" in
 			set +e ; return 1
 		fi
 		if [ -n "$listOutput" ] ; then
+			while read -r listKeyProject listKeyTarget listKeyOptions ; do
+				[ -n "$listKeyProject" ] || continue
+				eval "set -- $listKeyOptions"
+				listKeyHome=""
+				while [ $# -gt 0 ] ; do
+					if [ "$1" = "--ssh-home" ] ; then listKeyHome="${2:-}" ; break ; fi
+					shift
+				done
+				[ -n "$listKeyHome" ] || listKeyHome="$HOME/.ssh"
+				case "$listKeyHome" in
+					/*) ;;
+					*) listKeyHome="$MMDAPP/source/$listKeyHome" ;;
+				esac
+				listKeyState=missing
+				for listKeyName in client.key id_ecdsa id_ed25519 id_rsa client.rsa ; do
+					if [ -f "$listKeyHome/$listKeyName" ] ; then listKeyState=found ; break ; fi
+				done
+				[ "$listKeyState" = found ] || listKeyMissing+=$'deploy-key-missing\t'"$listKeyProject"$'\t'"$listKeyTarget"$'\n'
+			done <<< "$listOutput"
 			listProjects="$( printf '%s\n' "$listOutput" | LC_ALL=C awk 'NF >= 2 { print $1 }' | LC_ALL=C sort -u )"
 			listScan="$( bash "$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts/DistroSourcePrepare.fn.sh" --scan-source-changes 2> /dev/null )" || {
 				echo "⛔ ERROR: $MDSC_CMD $listOp: the differences between the source and what was ingested could not be read" >&2
@@ -60,17 +81,20 @@ case "$1" in
 				sub( /^[^ ]+ +/, "", listRest ) ; sub( /^[^ ]+ +/, "", listRest )
 				printf "deploy-target\t%s\t%s\t%s\n", listProject, listTarget, listRest
 			}'
+		[ -z "$listKeyMissing" ] || printf '%s' "$listKeyMissing"
 		[ -z "$listRuns" ] || printf '%s\n' "$listRuns"
 		[ -z "$listSourceChanged" ] || printf '%s\n' "$listSourceChanged"
+		set -- "$MMDAPP/.local/host-checks/"*
+		[ ! -f "$1" ] || cat "$@" || { set +e ; return 1 ; }
 		return 0
 	;;
 
 	## What a deploy of one project stands on, a row a fact, the rows as LocalManagerDeployProject.awk gives them;
 	## then `deploy-script sync|exec|full <epoch seconds>` for each script last made for it in this workspace,
-	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys.
+	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys, with `deploy-fault <host> <step> <reason>` where the newest failed.
 	## `DeployProjectSsh --print-*` is no reader for a console: it makes the output folder of the project.
 	--manager-deploy-project-read)
-		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readGitPrefix="" readUncommitted="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
+		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readFaults="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readGitPrefix="" readUncommitted="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
 		local readTargets="" readTargetProject="" readTargetName="" readTargetOptions="" readTargetHome="" readTargetState="" readKeyName="" readKeyRow=""
 		if [ $# -ne 2 ] || [ -z "$readProject" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $(( $# - 1 )) argument(s) -- nothing is read" >&2
@@ -140,6 +164,17 @@ case "$1" in
 				set +e ; return 1
 			}
 		fi
+		## why it failed is told of the newest deploy alone
+		case "${readRuns%%$'\n'*}" in
+			*$'\tfailed\t'*)
+				readFaults="${readRuns#*$'\t'}"
+				readFaults="$( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" --task-output "${readFaults%%$'\t'*}" -65536 )" \
+					&& readFaults="$( DEPLOY_ROWS="$readRows" python3 -B "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployFaults.py" <<< "$readFaults" )" || {
+					echo "⛔ ERROR: $MDSC_CMD $readOp: the output of its last deploy could not be read -- nothing is read" >&2
+					set +e ; return 1
+				}
+			;;
+		esac
 		printf 'deploy-project\t%s\n' "$readProject"
 		[ -z "$readRows" ] || printf '%s\n' "$readRows"
 		[ -z "$readRequires" ] || printf '%s\n' "$readRequires"
@@ -149,6 +184,7 @@ case "$1" in
 			[ ! -f "$readFile" ] || printf 'deploy-script\t%s\t%s\n' "$readKind" "$( date -r "$readFile" +%s )"
 		done
 		[ -z "$readRuns" ] || printf '%s\n' "$readRuns"
+		[ -z "$readFaults" ] || printf '%s\n' "$readFaults"
 		## the digest of the rows of the project, which a start names; the scripts and the deploys are no part of it
 		case $'\n'"$readRows" in
 			*$'\n'deploy-host$'\t'*)
@@ -188,9 +224,9 @@ case "$1" in
 					printf 'deploy-compare\tnone\n'
 				fi
 				[ -z "$readNotIngested" ] || printf '%s\n' "$readNotIngested"
-				## with no optional lock, a read never writes into the checkout of a person
-				if readGitPrefix="$( git -C "$MDSC_SOURCE/$readProject" rev-parse --show-prefix 2> /dev/null )" ; then
-					readUncommitted="$( set -o pipefail ; GIT_OPTIONAL_LOCKS=0 git -C "$MDSC_SOURCE/$readProject" -c core.quotePath=false status --porcelain --no-renames --untracked-files=all -- . \
+				## the checkout, never the copy a build made of it. With no optional lock, a read never writes into the checkout of a person
+				if readGitPrefix="$( git -C "$MMDAPP/source/$readProject" rev-parse --show-prefix 2> /dev/null )" ; then
+					readUncommitted="$( set -o pipefail ; GIT_OPTIONAL_LOCKS=0 git -C "$MMDAPP/source/$readProject" -c core.quotePath=false status --porcelain --no-renames --untracked-files=all -- . \
 						| DEPLOY_GIT_PREFIX="$readGitPrefix" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployUncommitted.awk" )" || {
 						echo "⛔ ERROR: $MDSC_CMD $readOp: what is not committed in $readProject could not be read -- nothing more is read" >&2
 						set +e ; return 1
@@ -209,11 +245,12 @@ case "$1" in
 		return 0
 	;;
 
-	## Checks by ssh that one named deploy host answers; prints `host-check <host> reached|unknown <epoch seconds>`.
+	## Checks by ssh that each named deploy host answers; prints for each `host-check <host> reached|unknown <epoch seconds> <last answer, or nothing>`
+	## and keeps that row under .local/host-checks, a file a host.
 	--manager-deploy-host-check)
-		local checkOp="$1" checkHost="${2:-}" checkList="" checkProject="" checkTarget="" checkOptions="" checkStatus=0 checkMoment=""
-		if [ $# -ne 2 ] || [ -z "$checkHost" ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $checkOp: syntax is $checkOp <host>, got $(( $# - 1 )) argument(s) -- nothing is checked" >&2
+		local checkOp="$1" checkLeft=" ${*:2} " checkList="" checkProject="" checkTarget="" checkOptions="" checkMoment="" checkState="" checkReached="" checkTemp=""
+		if [ -z "${2:-}" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $checkOp: syntax is $checkOp <host>... -- nothing is checked" >&2
 			set +e ; return 1
 		fi
 		if ! type DistroSystemContext > /dev/null 2>&1 ; then
@@ -229,22 +266,74 @@ case "$1" in
 			set +e ; return 1
 		}
 		while read -r checkProject checkTarget checkOptions ; do
-			[ "$checkTarget" = "$checkHost" ] && break
-			checkTarget=""
+			## a host that several projects name is asked once
+			case "$checkLeft" in *" $checkTarget "*) ;; *) continue ;; esac
+			checkLeft="${checkLeft%%" $checkTarget "*} ${checkLeft#*" $checkTarget "}"
+			type DistroSshConnect > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-lib/lib.distro-image.include"
+			eval "set -- $checkOptions"
+			checkMoment="$( date +%s )" checkReached=""
+			if DistroSshConnect "$@" -T -o BatchMode=yes -o ConnectTimeout=10 true < /dev/null ; then
+				checkState="reached" checkReached="$checkMoment"
+			else
+				checkState="unknown"
+				{ IFS=$'\t' read -r _ _ _ _ checkReached < "$MMDAPP/.local/host-checks/$checkTarget" ; } 2> /dev/null || :
+			fi
+			mkdir -p "$MMDAPP/.local/host-checks" && checkTemp="$( mktemp "$MMDAPP/.local/host-checks/.$checkTarget.XXXXXX" )" &&
+				printf 'host-check\t%s\t%s\t%s\t%s\n' "$checkTarget" "$checkState" "$checkMoment" "$checkReached" > "$checkTemp" &&
+				mv -f "$checkTemp" "$MMDAPP/.local/host-checks/$checkTarget" || {
+				echo "⛔ ERROR: $MDSC_CMD $checkOp: what $checkTarget answered could not be kept" >&2
+				set +e ; return 1
+			}
+			printf 'host-check\t%s\t%s\t%s\t%s\n' "$checkTarget" "$checkState" "$checkMoment" "$checkReached"
 		done <<< "$checkList"
-		if [ -z "$checkTarget" ] ; then
-			echo "⛔ ERROR: $MDSC_CMD $checkOp: no deploy host of that name: $checkHost -- nothing is checked" >&2
+		if [ -n "${checkLeft// /}" ] ; then
+			read -r checkLeft <<< "$checkLeft"
+			echo "⛔ ERROR: $MDSC_CMD $checkOp: no deploy host of that name: $checkLeft -- it is not checked" >&2
 			set +e ; return 1
 		fi
-		type DistroSshConnect > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-lib/lib.distro-image.include"
-		eval "set -- $checkOptions"
-		checkMoment="$( date +%s )"
-		DistroSshConnect "$@" -T -o BatchMode=yes -o ConnectTimeout=10 true || checkStatus=$?
-		if [ "$checkStatus" = 0 ] ; then
-			printf 'host-check\t%s\treached\t%s\n' "$checkHost" "$checkMoment"
-		else
-			printf 'host-check\t%s\tunknown\t%s\n' "$checkHost" "$checkMoment"
+		return 0
+	;;
+
+	## Pulls one project's source from its origin after its uncommitted work is named and its name is typed again.
+	--manager-deploy-sync)
+		local syncOp="$1" syncProject="${2:-}" syncPath="" syncUncommitted="" syncRepo="" syncBranch=""
+		if [ $# -ne 3 ] || [ -z "$syncProject" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: syntax is $syncOp <project> <project name typed again> -- nothing is synced" >&2
+			set +e ; return 1
 		fi
+		if [ "${3:-}" != "$syncProject" ] ; then
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: the name typed is not $syncProject -- nothing is synced" >&2
+			set +e ; return 1
+		fi
+		## the checkout itself: the input a deploy takes may be the copy a build made of it
+		syncPath="$MMDAPP/source/$syncProject"
+		[ -d "$syncPath/.git" ] || {
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: its source is in no git checkout that can be read here: $syncProject -- nothing is synced" >&2
+			set +e ; return 1
+		}
+		## the pull removes a checkout of any other branch whole
+		syncBranch="$( git -C "$syncPath" rev-parse --abbrev-ref HEAD 2> /dev/null )"
+		case "$syncBranch" in main|master) ;; *)
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: it stands on the branch ${syncBranch:-?}, and a sync takes main or master: $syncProject -- nothing is synced" >&2
+			set +e ; return 1
+		;; esac
+		syncUncommitted="$( set -o pipefail ; GIT_OPTIONAL_LOCKS=0 git -C "$syncPath" -c core.quotePath=false status --porcelain --no-renames --untracked-files=all -- . \
+			| DEPLOY_GIT_PREFIX="$( git -C "$syncPath" rev-parse --show-prefix )" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployUncommitted.awk" )" || {
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: what is not committed in $syncProject could not be read -- nothing is synced" >&2
+			set +e ; return 1
+		}
+		[ -z "$syncUncommitted" ] || printf '%s\n' "$syncUncommitted"
+		syncRepo="$( git -C "$syncPath" config --get remote.origin.url 2> /dev/null )"
+		[ -n "$syncRepo" ] || {
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: $syncProject has no origin to sync from -- nothing is synced" >&2
+			set +e ; return 1
+		}
+		## a process of its own: the pull stops at its first failure only where no caller tests its status, and it resets after it has set work aside
+		myx.common git/clonePull --on-conflict-stash "$syncPath" "$syncRepo" || {
+			echo "⛔ ERROR: $MDSC_CMD $syncOp: the sync of $syncProject did not complete" >&2
+			set +e ; return 1
+		}
+		printf 'deploy-sync\t%s\tdone\n' "$syncProject"
 		return 0
 	;;
 

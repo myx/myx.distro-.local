@@ -67,6 +67,6 @@ Planned:
 - the manuals and the help of the tooling, with this package alone.
 - a search over them, and the tools of projects, with no agents installed.
 - running a command of a place with its plan first and its output followed.
-- the sync of the sources as a task, with a guard for work that is not committed.
+- the sync of all sources as a task, with a guard for work that is not committed.
 
 The Hub, the web page of a rig, shows the same things in a browser where the package `setup.machine-mdci` runs it.

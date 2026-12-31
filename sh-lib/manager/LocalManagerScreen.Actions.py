@@ -202,7 +202,7 @@ def applyCall(state, result):
 ## refused was such a request already.
 AUTHORITY_REFUSED = 3
 AUTHORITY_SAYS = "needs the authority of"
-AUTHORITY_ACTIONS = ("answer", "reject", "dismiss", "kill")
+AUTHORITY_ACTIONS = ("answer", "reject", "dismiss", "pass", "kill")
 
 
 def escalateOffered(state, result, about):

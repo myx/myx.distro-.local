@@ -79,7 +79,7 @@ SESSIONS_OF = "store:sessions"
 ## The rule of the locations: a path in a registered location shows as `<place key>:rest`, a rule of the drawing alone; "real": the views where a path stands as it is; "dialogs": the dialogs whose text takes the rule.
 PLACED = {
     "real": {"places": None, "consoles": None, "settings": ("workspace",), "configuration": ("workspace",)},
-    "dialogs": ("answer", "answer-many", "reply", "reject", "dismiss", "confirm"),
+    "dialogs": ("answer", "answer-many", "reply", "reject", "dismiss", "pass", "confirm"),
 }
 
 
@@ -192,7 +192,7 @@ DIALOGS = {
                 "controls": ({"name": "about", "kind": "text"},),
                 "buttons": (("ok", "OK"), ("cancel", "Cancel"))},
     ## an operation refused for the authority it needs: the same operation again, asking the one who holds it and waiting for the answer, or returning at once with the request made
-    "escalate": {"title": "Authority", "feeds": ("answer", "reject", "dismiss", "kill"),
+    "escalate": {"title": "Authority", "feeds": ("answer", "reject", "dismiss", "pass", "kill"),
                  "controls": ({"name": "about", "kind": "text"},),
                  "buttons": (("wait", "Request and wait"), ("enqueue", "Enqueue"), ("cancel", "Cancel"))},
     ## a public key of this server whole, to copy: its line, read while the box is open

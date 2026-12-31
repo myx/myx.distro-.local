@@ -8,7 +8,7 @@
 ## A caller that asks for a person sets `startPerson` and `startTrigger` as locals of its own, for the record of the task.
 ##
 
-local startOp="$1" startProject="${2:-}" startKind="" startRows startPlan startAnswer startKeys startSourceRows startBusy='"name": "build"[^}]*"(running|waiting)": \["'
+local startOp="$1" startProject="${2:-}" startKind="" startRows startPlan startAnswer startKeys startSourceRows startHosts startBusy='"name": "build"[^}]*"(running|waiting)": \["'
 local -a startRunner=( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" )
 case "${3:-}" in
 	files) startKind=sync ;;
@@ -38,6 +38,7 @@ if [ -n "$startKeys" ] ; then
 	echo "⛔ ERROR: $MDSC_CMD $startOp: no ssh key was found for: $startKeys -- nothing is started" >&2
 	set +e ; return 1
 fi
+startHosts="$( printf '%s\n' "$startRows" | awk -F'\t' '$1 == "deploy-host" { print $2 }' )"
 startSourceRows="$( cd "${MDSC_SOURCE:-$MMDAPP/source}/$startProject" && find . -type d \( -name .git -o -name node_modules -o -name __pycache__ \) -prune -o -type f ! -name '.DS_Store' ! -name '._*' -exec cksum {} + )" || {
 	echo "⛔ ERROR: $MDSC_CMD $startOp: the source files of $startProject could not be read -- nothing is started" >&2
 	set +e ; return 1
@@ -54,7 +55,7 @@ esac
 ## the task keeps this PATH, and the deploy finds its own commands on it
 startAnswer="$( PATH="$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-system/sh-scripts:$PATH" \
 	"${startRunner[@]}" --task-put deploy --fact name="$startProject" --fact action="deploy-$3" --fact project="$startProject" --fact trigger="${startTrigger:-console}" --fact by="${startPerson:-$( id -un )}" \
-	-- "$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts/DeployProjectSsh.fn.sh" --project "$startProject" --no-sleep "--prepare-$startKind" "--deploy-$startKind" < /dev/null )" || { set +e ; return 1 ; }
+	-- /usr/bin/env bash "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployRun.sh" "$startProject" "$startKind" $startHosts < /dev/null )" || { set +e ; return 1 ; }
 startSnapshot="$MMDAPP/output/deploy/$startProject/deploy-plan.txt"
 startSourceSnapshot="$MMDAPP/output/deploy/$startProject/deploy-source.txt"
 mkdir -p "${startSnapshot%/*}" \
