@@ -197,7 +197,7 @@ def blockGrid(blocks, width, place=None):
 ## What needs attention, as the plugins offer it in the registry `needs` of the dashboard: an entry names the ids of its needs in their order, and `from`, a function (state)
 ## that gives a list of them, None while it does not know, or False where it does not apply here. An id offered again takes the place of the first. A need holds "id", "label",
 ## "count" and "place", and where it has them "since" (seconds since 1970), "level", "rows" (those counted), "leaf" (the row to stand on there) and "table" (a function (state, rows)).
-## Gives the needs that hold something, and whether every one is known.
+## Gives the needs that hold something and lead to a level that stands here, and whether every one is known. One with no rows is a bare number, and goes where the numbers of its level go.
 def dashboardNeeds(state):
     needsHeld = {}
     for needEntry in pluginRegistry("dashboard", "needs"):
@@ -205,7 +205,13 @@ def dashboardNeeds(state):
         if needsGiven is not False:
             needsById = dict((needHeld["id"], needHeld) for needHeld in needsGiven or ())
             needsHeld.update((needId, None if needsGiven is None else needsById.get(needId, {"count": 0})) for needId in needEntry["ids"])
-    return [needHeld for needHeld in needsHeld.values() if needHeld and needHeld["count"]], None not in needsHeld.values()
+    needsShown = []
+    for needHeld in needsHeld.values():
+        if needHeld and needHeld["count"]:
+            needPath = (pluginPathOf([], needHeld["place"], PLUGIN_BASES) or "").split("/")
+            if not listHidden(state, "path", needPath) and (needHeld.get("rows") or not listHidden(state, "count", needPath)):
+                needsShown.append(needHeld)
+    return needsShown, None not in needsHeld.values()
 
 
 ## The rows of the dashboard: a row for each need, which leads to it, then the panels.

@@ -47,6 +47,19 @@ The list a need counts is read while the Dashboard shows, by two words of its re
 
 The Dashboard asks every few seconds, so such a read is cheap, or its `period` is long.
 
+### Leave something out of the list
+
+A part can hide levels, numbers, rows and commands of every other part. It adds a function to the registry `filters` of the list: `"integrates": {"list": {"filters": ("roleHides",)}}`.
+
+- The function takes the screen's state, a kind and a subject. It gives the reason in words, or `""` to leave the subject in.
+- The kind `path` is the steps of a level, and `count` is the number beside it.
+- The kind `row` is a row that a list operation gave. The kind `command` is a command.
+- A filter that lets other things through than before calls `filtersChanged`. The rows held are then filtered again, and the lists are read anew.
+
+The registry `bar` takes functions of the state. The words each one gives stand in the menu bar, before the name of the workspace.
+
+A read with `always` is made whatever is shown. Its word `shown` names a function that says whether it is made now, and `then` names one that takes in the answer.
+
 ## The `project.inf` grammar
 
 This package carries the family's `project.inf` grammar, in `sh-lib/help/Man.Project.Inf.file.help.md`. Read it before adding a directive, a line continuation or an escape.

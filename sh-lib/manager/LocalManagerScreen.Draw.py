@@ -209,8 +209,10 @@ def drawMenuBar(surface, state, columns):
         spot(state, column, 0, textWidth(hotText(label)) + 2, 1, ("menu", index))
         column += textWidth(hotText(label)) + 2
     ## where the bar is too narrow for all of it, the machine and the clock stay longest
-    name, host, clock = whereShown(state, columns - after - 1, 3)
-    right = tailParts([(name, BAR)] + ([("@", BAR_AT), (host, BAR)] if host else []) + [("  " + clock + " ", BAR)], columns - after - 1)
+    ## what a part says of the whole screen (the registry `bar` of the list, functions of the state) stands before the name
+    barWords = "".join(barText + "  " for barText in (globals()[barName](state) for barName in pluginRegistry("list", "bar")) if barText)
+    name, host, clock = whereShown(state, columns - after - 1 - textWidth(barWords), 3)
+    right = tailParts([(barWords, BAR), (name, BAR)] + ([("@", BAR_AT), (host, BAR)] if host else []) + [("  " + clock + " ", BAR)], columns - after - 1)
     if partsWidth(right) >= 10:
         putParts(surface, 0, columns - partsWidth(right), right, columns)
 

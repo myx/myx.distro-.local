@@ -375,15 +375,15 @@ def keyClashes():
     return foundItem
 
 
-## Why a path is not there now, in words: the "says" of the first step of it that stands only where what it shows is there (SECTIONS_WHEN); "" where it is there.
+## Why a path is not there now, in words: the "says" of the first step of it that stands only where what it shows is there (SECTIONS_WHEN), else why a filter leaves it out (listHidden); "" where it is there.
 def pathHidden(hiddenState, hiddenPath):
     for hiddenIndex in range(1, len(hiddenPath) + 1):
         hiddenWhen = SECTIONS_WHEN.get("/".join(hiddenPath[:hiddenIndex]))
         if hiddenWhen is not None and not globals()[hiddenWhen["shown"]](hiddenState):
             return hiddenWhen["says"]
-    return ""
+    return listHidden(hiddenState, "path", list(hiddenPath))
 
 
 ## Which roots stand in the list now, for the number keys (SECTIONS_NOW, goKeys): at every turn.
 def noteRoots(rootsState):
-    SECTIONS_NOW[:] = [sectionId for sectionId, sectionLabel in SECTIONS if SECTIONS_WHEN.get(sectionId) is None or globals()[SECTIONS_WHEN[sectionId]["shown"]](rootsState)]
+    SECTIONS_NOW[:] = [sectionId for sectionId, sectionLabel in SECTIONS if not pathHidden(rootsState, [sectionId])]

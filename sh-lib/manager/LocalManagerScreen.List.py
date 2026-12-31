@@ -48,9 +48,35 @@ def rowKey(row):
     return row["kind"] + ":" + row["id"]
 
 
+## Why a part leaves something out of the list now, in words: what the first filter (the registry `filters` of the list) with a reason says, each a function (state, kind, subject); "" where none has one.
+## The kinds: `path`, the steps of a level; `count`, the number of a level; `row`, a row a list operation gave; `command`, a command.
+def listHidden(state, subjectKind, listSubject):
+    for filterName in pluginRegistry("list", "filters"):
+        filterSays = globals()[filterName](state, subjectKind, listSubject)
+        if filterSays:
+            return filterSays
+    return ""
+
+
+## The levels of an answer without the rows a filter leaves out: every user of the rows then has the same ones.
+def levelsFiltered(state, levels):
+    if not pluginRegistry("list", "filters"):
+        return levels
+    return dict((level, [row for row in rows if not listHidden(state, "row", row)] if isinstance(rows, list) else rows) for level, rows in levels.items())
+
+
+## A filter lets other rows through than before: what was read is filtered again at once, and each list is asked again when it is next shown.
+def filtersChanged(state):
+    for readKey, levelNames in state.levelsOf.items():
+        state.rows.update(levelsFiltered(state, dict((level, state.rows[level]) for level in levelNames if level in state.rows)))
+        if not (READS.get(readKey) or {}).get("demand"):
+            state.forced.add(readKey)
+    state.answersByWords.clear()
+
+
 ## The row with the number its level is counted by (COUNTED) where that is known: the list draws it after the label, `Pending Questions [2]`.
 def countedRow(state, path, row):
-    function = COUNTED.get(levelKey(list(path) + [row["id"]]))
+    function = COUNTED.get(levelKey(list(path) + [row["id"]])) if not listHidden(state, "count", list(path) + [row["id"]]) else None
     count = globals()[function](state) if function else None
     if count is not None:
         row["count"] = count
@@ -70,7 +96,7 @@ def levelRowsAt(state, path):
     if state.frameRows is not None and rowsKey in state.frameRows:
         return state.frameRows[rowsKey]
     if not path:
-        rows = [countedRow(state, path, newRow(sectionId, sectionLabel, "section", True)) for sectionId, sectionLabel in SECTIONS if SECTIONS_WHEN.get(sectionId) is None or globals()[SECTIONS_WHEN[sectionId]["shown"]](state)]
+        rows = [countedRow(state, path, newRow(sectionId, sectionLabel, "section", True)) for sectionId, sectionLabel in SECTIONS if not pathHidden(state, [sectionId])]
         if state.frameRows is not None:
             state.frameRows[rowsKey] = rows
         return rows
@@ -105,10 +131,10 @@ def listedRows(state, path):
 
 
 ## The rows a level always holds, whether or not they work here now, and a row that has a fifth word, the name of a function (state, path), only where that says it
-## stands in the level shown. A row that does not work here is disabled and stays in the list.
+## stands in the level shown. A row that does not work here is disabled and stays in the list; one that a filter leaves out does not stand there.
 def fixedRowsHeld(state, path):
     return [fixed for fixed in FIXED_ROWS.get(levelPattern(path), ())
-            if len(fixed) < 5 or globals()[fixed[4]](state, list(path))]
+            if (len(fixed) < 5 or globals()[fixed[4]](state, list(path))) and not listHidden(state, "path", list(path) + [fixed[0]])]
 
 
 ## The rows a level always holds that work here now, each as its id, label, kind and whether it is a folder.
@@ -264,4 +290,4 @@ def goUp(state):
 
 ## What the list offers the others to put in (Plugins.py): `alphabetical`, the levels whose listed rows the user may have by name
 ## instead of in the order the operation gave them, by the key of the command "alphabetical" (orderedRows).
-registerPlugin({"name": "list", "apps": ("agents", "local", "source", "deploy", "remote"), "registries": {"alphabetical": "level", "unfiltered": "level"}})
+registerPlugin({"name": "list", "apps": ("agents", "local", "source", "deploy", "remote"), "registries": {"alphabetical": "level", "unfiltered": "level", "filters": "plain", "bar": "plain"}})

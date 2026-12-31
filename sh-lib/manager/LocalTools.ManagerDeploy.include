@@ -70,7 +70,7 @@ case "$1" in
 	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys.
 	## `DeployProjectSsh --print-*` is no reader for a console: it makes the output folder of the project.
 	--manager-deploy-project-read)
-		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
+		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readGitPrefix="" readUncommitted="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
 		local readTargets="" readTargetProject="" readTargetName="" readTargetOptions="" readTargetHome="" readTargetState="" readKeyName="" readKeyRow=""
 		if [ $# -ne 2 ] || [ -z "$readProject" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $(( $# - 1 )) argument(s) -- nothing is read" >&2
@@ -188,6 +188,21 @@ case "$1" in
 					printf 'deploy-compare\tnone\n'
 				fi
 				[ -z "$readNotIngested" ] || printf '%s\n' "$readNotIngested"
+				## with no optional lock, a read never writes into the checkout of a person
+				if readGitPrefix="$( git -C "$MDSC_SOURCE/$readProject" rev-parse --show-prefix 2> /dev/null )" ; then
+					readUncommitted="$( set -o pipefail ; GIT_OPTIONAL_LOCKS=0 git -C "$MDSC_SOURCE/$readProject" -c core.quotePath=false status --porcelain --no-renames --untracked-files=all -- . \
+						| DEPLOY_GIT_PREFIX="$readGitPrefix" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployUncommitted.awk" )" || {
+						echo "⛔ ERROR: $MDSC_CMD $readOp: what is not committed in $readProject could not be read -- nothing more is read" >&2
+						set +e ; return 1
+					}
+					if [ -n "$readUncommitted" ] ; then
+						printf 'deploy-commit\tchanged\n%s\n' "$readUncommitted"
+					else
+						printf 'deploy-commit\tsame\n'
+					fi
+				else
+					printf 'deploy-commit\tnone\n'
+				fi
 				readFile="$( printf '%s\n' "$readRows" | cksum )" && printf 'deploy-plan\t%s\n' "${readFile/ /-}"
 			;;
 		esac

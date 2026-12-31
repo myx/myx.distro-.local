@@ -108,10 +108,11 @@ def commandKeyNow(state, command):
 
 
 ## Whether a command belongs to the view of now, the level the list is at: one that names
-## no view belongs to every view but those it names under "except".
+## no view belongs to every view but those it names under "except". One that a filter leaves out, or that goes to a level a filter leaves out, belongs to none.
 def commandInView(state, command):
     pattern = levelPattern(state.path)
-    return ("views" not in command or pattern in command["views"]) and pattern not in command.get("except", ())
+    return ("views" not in command or pattern in command["views"]) and pattern not in command.get("except", ()) \
+        and not listHidden(state, "command", command) and not (command["does"][0] == "go" and listHidden(state, "path", list(command["does"][1])))
 
 
 ## The command a key means now, or None: the first of COMMANDS that has the key, belongs

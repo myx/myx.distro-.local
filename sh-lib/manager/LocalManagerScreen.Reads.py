@@ -213,7 +213,7 @@ def alsoReads(state, pattern):
     return [also for also in (READS.get("list:" + pattern) or {}).get("also", ()) if "shown" not in READS[also] or globals()[READS[also]["shown"]](state, state.path)]
 
 
-## What the screen asks for now, (kind, key, words): the shown list, `always` and `count` reads, row views, dialog offers.
+## What the screen asks for now, (kind, key, words): the shown list, `always` and `count` reads, row views, dialog offers. An `always` read may name a function under `shown`, as in alsoReads.
 def wantedReads(state, focus=True):
     wanted = []
     pattern = levelPattern(state.path)
@@ -235,7 +235,7 @@ def wantedReads(state, focus=True):
     ## What is shown is what is read: no other level's list or count is asked here.
     for key in sorted(READS):
         entry = READS[key]
-        if entry and entry.get("always") and not (shown and shown[0] == key):
+        if entry and entry.get("always") and not (shown and shown[0] == key) and ("shown" not in entry or globals()[entry["shown"]](state, state.path)):
             wanted.append((entry.get("kind", "list"), key, readWords(entry, state, {})))
         if entry and entry.get("count"):
             ## the count of a list: its operation with --count, which prints only the number, read whatever is shown; kept as the counter of that name
@@ -350,7 +350,7 @@ def readNow(state, standToo=False):
             state.forced.add((READS.get(key) or {}).get("from") or key)
     ## a read that decides what stands in the list at all is asked again at each of these: what the user changed, or the refresh, may have changed it
     for key, entry in READS.items():
-        if entry and entry.get("recheck"):
+        if entry and entry.get("recheck") and ("shown" not in entry or globals()[entry["shown"]](state, state.path)):
             state.forced.add(key)
 
 
@@ -505,6 +505,9 @@ def applyResult(state, result):
         if formApplies(planRow, state):
             state.plans[key] = {"words": result["words"], "rows": planRow["parse"](result["text"]),
                                 "error": result["error"] if result["status"] != 0 else ""}
+            ## a read may name a function of the state that takes its answer in at once
+            if readEntry(key).get("then"):
+                globals()[readEntry(key)["then"]](state)
         return
     if result["status"] != 0:
         ## a box says it once: a read that fails again in the same words is marked as old, no more
@@ -517,7 +520,7 @@ def applyResult(state, result):
         state.noticeOf = None
     if key.startswith("list:"):
         entry = READS.get(key) or READS.get("list:" + levelPattern(key[len("list:"):].split("/"))) or {}
-        levels = parseLevels(key, entry.get("rows"), result["text"])
+        levels = levelsFiltered(state, parseLevels(key, entry.get("rows"), result["text"]))
         for gone in state.levelsOf.pop(key, ()):
             state.rows.pop(gone, None)
         state.rows.update(levels)
