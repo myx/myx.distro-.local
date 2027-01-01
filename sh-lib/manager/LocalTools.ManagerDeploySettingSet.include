@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerDeploySettingSet.include -- `--manager-deploy-setting-set <project> <setting> <file digest>`: gives one setting of a project the value on the standard input, in the project.inf of that project.
+## The digest is the row `deploy-setting-file` of --manager-deploy-project-read. Prints `deploy-setting-set <setting> <file digest>`, with the digest as it is now.
+## It takes no value as a word and repeats none, since a list of processes and a log show words. The change is not committed and not ingested.
+##
+
+local setOp="$1" setProject="${2:-}" setName="${3:-}" setValue="" setMore="" setFile="$MMDAPP/source/${2:-}/project.inf" setRows setTemp setDigest setStatus=0
+if [ $# -ne 4 ] || [ -z "$setProject" ] || [ -z "$setName" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $setOp: syntax is $setOp <project> <setting> <file digest>, with the value on the standard input -- nothing is changed" >&2
+	set +e ; return 1
+fi
+IFS= read -r setValue || :
+IFS= read -r setMore || :
+if [ -z "$setValue" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $setOp: no value was given for $setName -- nothing is changed" >&2
+	set +e ; return 1
+fi
+## what the index, the installer and the shell of the host would each read in their own way is refused
+case "$setMore$setValue" in
+	*[!!-~]*|*[\\\"\'\`\$]*) setMore=refused ;;
+esac
+if [ -n "$setMore" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $setOp: that value cannot stand in a project.inf: it takes one line of plain letters, digits and signs, with no blank, quote, dollar sign or backslash -- nothing is changed" >&2
+	set +e ; return 1
+fi
+setRows="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploy.include" --manager-deploy-project-read "$setProject" )" || { set +e ; return 1 ; }
+case $'\n'"$setRows"$'\n' in
+	*$'\n'"deploy-setting-free"$'\t'"$setName"$'\n'*) ;;
+	*$'\n'"deploy-setting"$'\t'"$setName"$'\t'*)
+		echo "⛔ ERROR: $MDSC_CMD $setOp: $setName holds several values or comes from a file, which a person changes in the source -- nothing is changed" >&2
+		set +e ; return 1
+	;;
+	*)
+		echo "⛔ ERROR: $MDSC_CMD $setOp: $setProject has no setting $setName -- nothing is changed" >&2
+		set +e ; return 1
+	;;
+esac
+setTemp="$( mktemp "$setFile.XXXXXX" )" || { set +e ; return 1 ; }
+## the copy brings the mode of the file, and its text is replaced
+cp -p "$setFile" "$setTemp" && SETTING_NAME="$setName" SETTING_VALUE="$setValue" LC_ALL=C awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeploySettingSet.awk" "$setFile" > "$setTemp" || setStatus=$?
+## read as late as can be, so that a change made meanwhile is not lost
+setDigest="$( cksum < "$setFile" )" || setStatus=1
+if [ "$setStatus" = 0 ] && [ "${setDigest/ /-}" != "$4" ] ; then setStatus=6 ; fi
+if [ "$setStatus" = 0 ] ; then mv -f "$setTemp" "$setFile" || setStatus=$? ; fi
+if [ "$setStatus" != 0 ] ; then
+	rm -f -- "$setTemp"
+	case "$setStatus" in
+		4) setMore="$setName stands in the project.inf of $setProject in a form that only a person can change" ;;
+		5) setMore="the project.inf of $setProject has no list for a setting" ;;
+		6) setMore="the project.inf of $setProject is not the one that was shown, read it again" ;;
+		*) setMore="the project.inf of $setProject could not be written" ;;
+	esac
+	echo "⛔ ERROR: $MDSC_CMD $setOp: $setMore -- nothing is changed" >&2
+	set +e ; return 1
+fi
+setDigest="$( cksum < "$setFile" )" && printf 'deploy-setting-set\t%s\t%s\n' "$setName" "${setDigest/ /-}"

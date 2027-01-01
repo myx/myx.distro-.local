@@ -13,7 +13,8 @@ wantedProjects = sys.argv[1:]
 seenProjects = set()
 shownCount = 0
 for taskData in reversed(json.load(sys.stdin)):
-    if taskData["line"] != "deploy":
+    # an apply of the routing runs on that line too, and is no deploy of its project
+    if taskData["line"] != "deploy" or taskData.get("action") == "deploy-route":
         continue
     lastMoment = datetime.datetime.strptime(taskData.get("ended") or taskData.get("started") or taskData["asked"], "%Y-%m-%dT%H:%M:%S.%fZ")
     runFacts = [taskData.get("action", "").replace("deploy-", "", 1), taskData["state"], "%d" % lastMoment.replace(tzinfo=datetime.timezone.utc).timestamp(), taskData.get("by") or taskData.get("account") or ""]

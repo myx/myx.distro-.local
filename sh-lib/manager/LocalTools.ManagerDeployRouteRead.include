@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerDeployRouteRead.include -- `--manager-deploy-route-read [<router project>]`: the routers of this workspace, one a line:
+## `route-router <project> <host> <file> <last apply from here|none> <added> <changed> <removed>`. For one router also `route-plan <plan>`,
+## `route-change removed|added|changed <section> <name> <changed fields>` against that last apply, and `route-entry <section> <name>`.
+## It reads files alone and asks no router: no tool can show what an apply would change there before it is made.
+##
+
+local routeOp="$1" routeProject="${2:-}" routeRows="" routeAnswer=""
+if [ $# -gt 2 ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $routeOp: syntax is $routeOp [<router project>], got $(( $# - 1 )) argument(s) -- nothing is read" >&2
+	set +e ; return 1
+fi
+type DistroSystemContext > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
+## the input a deploy itself takes: the build where one stands, else the source
+local MDSC_OPTION="" MDSC_INMODE=""
+DistroSystemContext --distro-path-auto || return 1
+Require ListDistroProjects || :
+Require ListDistroProvides || :
+routeRows="$( ListDistroProvides --select-all --filter-own-provides-column "deploy-ssh-target:" --filter-merged-provides-column "image-execute:deploy-l6route-config:" 2> /dev/null )" || {
+	echo "⛔ ERROR: $MDSC_CMD $routeOp: the routers of $MMDAPP could not be read" >&2
+	set +e ; return 1
+}
+[ -n "$routeRows" ] || [ -n "$routeProject" ] || return 0
+routeAnswer="$( printf '%s\n' "$routeRows" | MDSC_SOURCE="$MMDAPP/source" python3 -B "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployRoutes.py" "$routeProject" 2>&1 )" || {
+	echo "⛔ ERROR: $MDSC_CMD $routeOp: ${routeAnswer##*$'\n'} -- nothing is read" >&2
+	set +e ; return 1
+}
+if [ -z "$routeAnswer" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $routeOp: $routeProject is no router of this workspace -- nothing is read" >&2
+	set +e ; return 1
+fi
+printf '%s\n' "$routeAnswer"

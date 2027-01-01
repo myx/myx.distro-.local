@@ -113,8 +113,10 @@ $1 ~ /^[a-z][a-z0-9-]*:/ {
 $1 == "feature" && fileLayer == 1 {
 	if ( $2 !~ /^[a-z0-9][a-z0-9-]*$/ || ( $3 != "nobody" && $3 != "everyone" && ! tierRank[$3] ) || $5 == "" ) { print "access: " fileSource ": the feature " $2 " is not declared right: passed over" > "/dev/stderr" ; next ; }
 	rowGiver = ( tierRank[$4] ? tierRank[$4] : ownerRank ) ; if ( rowGiver > featureGivers[$2] && ! ( fileLimited && ( $2 in featureProjects ) ) ) { featureGivers[$2] = rowGiver ; }
+	## two packages may bring one feature, where each says the same of it
+	if ( ( $2 in featureProjects ) && featureRows[$2] == $0 ) { next ; }
 	if ( $2 in featureProjects ) { print "access: " fileSource ": the feature " $2 " is declared by " featureProjects[$2] " already: passed over" > "/dev/stderr" ; next ; }
-	featureOrder[++featureCount] = $2 ; featureProjects[$2] = fileSource ; featureDefaults[$2] = $3 ; featureTitles[$2] = $5 ; featurePurposes[$2] = $6
+	featureOrder[++featureCount] = $2 ; featureRows[$2] = $0 ; featureProjects[$2] = fileSource ; featureDefaults[$2] = $3 ; featureTitles[$2] = $5 ; featurePurposes[$2] = $6
 	if ( $3 == "everyone" ) { everyoneList[++everyoneCount] = $2 ; }
 }
 $1 == "former" && featureProjects[$2] == fileSource { if ( fileLimited ) { limitedFormers[++limitedFormerCount] = $2 "\t" $3 ; } else { featureFormers[$2] = featureFormers[$2] " " $3 ; } }

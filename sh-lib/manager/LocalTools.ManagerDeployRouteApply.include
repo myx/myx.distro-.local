@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# ^^^ for syntax checking in the editor only
+
+##
+## LocalTools.ManagerDeployRouteApply.include -- `--manager-deploy-route-apply <router project> <router project typed again> <plan>`: applies the
+## structure file to one router, as a task on the line `deploy`. The plan is the one that --manager-deploy-route-read gave. Prints `route-task <task>`.
+## A caller that asks for a person sets `startPerson` and `startTrigger` as locals of its own, for the record of the task.
+##
+
+local applyOp="$1" applyProject="${2:-}" applyRows applyPlan applyFile applyKeys applyAnswer applyPath applyAsked _
+local -a applyRunner=( python3 -B "$MDLT_ORIGIN/myx/myx.distro-source/sh-lib/runner/SourceRunner.py" )
+if [ $# -ne 4 ] || [ -z "$applyProject" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: syntax is $applyOp <router project> <router project typed again> <plan> -- nothing is applied" >&2
+	set +e ; return 1
+fi
+if [ "$3" != "$applyProject" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: the typed name is not $applyProject -- nothing is applied" >&2
+	set +e ; return 1
+fi
+if [ ! -f "${applyRunner[2]}" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: not installed beside this package: ${applyRunner[2]#"$MDLT_ORIGIN/myx/"} -- nothing is applied" >&2
+	set +e ; return 1
+fi
+applyRows="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployRouteRead.include" --manager-deploy-route-read "$applyProject" )" || { set +e ; return 1 ; }
+if [ "$( printf '%s\n' "$applyRows" | awk -F'\t' '$1 == "route-router" { routerCount++ ; } END { print routerCount + 0 ; }' )" != 1 ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: $applyProject names more than one host, which only DeployRouting.fn.sh by hand can serve -- nothing is applied" >&2
+	set +e ; return 1
+fi
+applyPlan="${applyRows#*$'\n'route-plan$'\t'}"
+if [ "${applyPlan%%$'\n'*}" != "$4" ] ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: the plan of $applyProject is not the one that was shown, read it again -- nothing is applied" >&2
+	set +e ; return 1
+fi
+applyKeys="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploy.include" --manager-deploy-target-list )" || { set +e ; return 1 ; }
+case $'\n'"$applyKeys"$'\n' in
+	*$'\n'"deploy-key-missing"$'\t'"$applyProject"$'\t'*)
+		echo "⛔ ERROR: $MDSC_CMD $applyOp: no ssh key was found for $applyProject -- nothing is applied" >&2
+		set +e ; return 1
+	;;
+esac
+## the routing command is a project's own, so its folder is on the PATH only where the prepared index names it
+applyPath="$MDLT_ORIGIN/myx/myx.distro-deploy/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-source/sh-scripts:$MDLT_ORIGIN/myx/myx.distro-system/sh-scripts:$PATH"
+type DistroSystemContext > /dev/null 2>&1 || . "$MDLT_ORIGIN/myx/myx.distro-system/sh-lib/SystemContext.include"
+applyPath="$applyPath$( PATH="$applyPath" Distro --shell-path-append )"
+if ! ( PATH="$applyPath" ; hash -r ; command -v DeployRouting.fn.sh ) > /dev/null ; then
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: no project here brings the command DeployRouting.fn.sh -- nothing is applied" >&2
+	set +e ; return 1
+fi
+IFS=$'\t' read -r _ _ _ applyFile _ <<< "$applyRows"
+applyAsked="$MMDAPP/output/deploy/$applyProject/route-asked.$4.json"
+mkdir -p "${applyAsked%/*}" && cp "$MMDAPP/source/$applyFile" "$applyAsked" || {
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: the file to apply could not be kept -- nothing is applied" >&2
+	set +e ; return 1
+}
+## read again after the copy, so the copy holds what was shown
+applyRows="$( . "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployRouteRead.include" --manager-deploy-route-read "$applyProject" )" || applyRows=""
+applyPlan="${applyRows#*$'\n'route-plan$'\t'}"
+if [ "${applyPlan%%$'\n'*}" != "$4" ] ; then
+	rm -f -- "$applyAsked"
+	echo "⛔ ERROR: $MDSC_CMD $applyOp: $applyFile changed meanwhile, read it again -- nothing is applied" >&2
+	set +e ; return 1
+fi
+applyAnswer="$( "${applyRunner[@]}" --line-list )" || { set +e ; return 1 ; }
+case "$applyAnswer" in
+	*'"name": "deploy"'*) ;;
+	*) "${applyRunner[@]}" --line-set deploy queue || { set +e ; return 1 ; } ;;
+esac
+applyAnswer="$( PATH="$applyPath" "${applyRunner[@]}" --task-put deploy --fact name="$applyProject" --fact action="deploy-route" --fact project="$applyProject" --fact trigger="${startTrigger:-console}" --fact by="${startPerson:-$( id -un )}" \
+	-- /usr/bin/env bash "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeployRouteRun.sh" "$applyProject" "$applyFile" "$4" < /dev/null )" || { set +e ; return 1 ; }
+printf 'route-task\t%s\n' "$applyAnswer"

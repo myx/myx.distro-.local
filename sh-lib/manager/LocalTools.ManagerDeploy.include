@@ -91,10 +91,11 @@ case "$1" in
 
 	## What a deploy of one project stands on, a row a fact, the rows as LocalManagerDeployProject.awk gives them;
 	## then `deploy-script sync|exec|full <epoch seconds>` for each script last made for it in this workspace,
+	## `deploy-setting-free <setting>` for each setting that takes a new value here, `deploy-setting-file <digest>` of its project.inf,
 	## and `deploy-run <task> <way> <state> <moment> <by>` for each of its last deploys, with `deploy-fault <host> <step> <reason>` where the newest failed.
 	## `DeployProjectSsh --print-*` is no reader for a console: it makes the output folder of the project.
 	--manager-deploy-project-read)
-		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readKeys="" readRuns="" readFaults="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readGitPrefix="" readUncommitted="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
+		local readOp="$1" readProject="${2:-}" readRows="" readRequires="" readDigest="" readKeys="" readRuns="" readFaults="" readChanges="" readSourceChanges="" readSourceNow="" readScan="" readNotIngested="" readGitPrefix="" readUncommitted="" readStatus=0 readKind readFile readSnapshot readSourceSnapshot
 		local readTargets="" readTargetProject="" readTargetName="" readTargetOptions="" readTargetHome="" readTargetState="" readKeyName="" readKeyRow=""
 		if [ $# -ne 2 ] || [ -z "$readProject" ] ; then
 			echo "⛔ ERROR: $MDSC_CMD $readOp: syntax is $readOp <project>, got $(( $# - 1 )) argument(s) -- nothing is read" >&2
@@ -177,6 +178,11 @@ case "$1" in
 		esac
 		printf 'deploy-project\t%s\n' "$readProject"
 		[ -z "$readRows" ] || printf '%s\n' "$readRows"
+		## a project whose source is not here has no setting to change
+		if [ -f "$MMDAPP/source/$readProject/project.inf" ] ; then
+			readDigest="$( cksum < "$MMDAPP/source/$readProject/project.inf" )" || return 1
+			printf '%s\n' "$readRows" | SETTING_FILE="${readDigest/ /-}" awk -f "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalManagerDeploySettingFree.awk" || return 1
+		fi
 		[ -z "$readRequires" ] || printf '%s\n' "$readRequires"
 		[ -z "$readKeys" ] || printf '%s\n' "$readKeys"
 		for readKind in sync exec full ; do
@@ -335,6 +341,21 @@ case "$1" in
 		}
 		printf 'deploy-sync\t%s\tdone\n' "$syncProject"
 		return 0
+	;;
+
+	--manager-deploy-route-read)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployRouteRead.include"
+		return $?
+	;;
+
+	--manager-deploy-setting-set)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeploySettingSet.include"
+		return $?
+	;;
+
+	--manager-deploy-route-apply)
+		. "$MDLT_ORIGIN/myx/myx.distro-.local/sh-lib/manager/LocalTools.ManagerDeployRouteApply.include"
+		return $?
 	;;
 
 	--manager-deploy-start)
